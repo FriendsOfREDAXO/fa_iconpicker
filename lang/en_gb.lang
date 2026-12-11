@@ -11,7 +11,8 @@ fa_iconpicker_packages_subset = Subset
 fa_iconpicker_packages_upload = Upload Packages
 fa_iconpicker_version = version
 fa_iconpicker_icons = icons
-fa_iconpicker_weights = styles
+fa_iconpicker_weights = families & styles
+fa_iconpicker_actions = actions
 fa_iconpicker_upload = upload packages
 fa_iconpicker_active_package = active package
 fa_iconpicker_last_free_package = last Free Package cannot be deleted
@@ -20,27 +21,69 @@ fa_iconpicker_action_delete = delete package
 fa_iconpicker_action_delete_confirm = Do you really want to delete the selected package? [concerned: .zip file, folder, database entries]
 fa_iconpicker_action_startupload = start upload
 fa_iconpicker_action_clearqueue = clear queue
+fa_iconpicker_action_reload = refresh package list
+fa_iconpicker_info_activated = The package "%s" is now the active package.
+fa_iconpicker_info_deleted = The package "%s" has been deleted.
+
+# FAMILIES & STYLES
+fa_iconpicker_family_classic = Classic
+fa_iconpicker_family_duotone = Duotone
+fa_iconpicker_family_sharp = Sharp
+fa_iconpicker_family_sharp_duotone = Sharp Duotone
+fa_iconpicker_family_brands = Brands
+fa_iconpicker_style_thin = Thin
+fa_iconpicker_style_light = Light
+fa_iconpicker_style_regular = Regular
+fa_iconpicker_style_semibold = Semibold
+fa_iconpicker_style_solid = Solid
+fa_iconpicker_style_brands = Brands
+
+# UPLOAD & IMPORT
+fa_iconpicker_upload_limits = Max. package size: <b>%s MB</b>. Files are transferred in chunks of %s MB, so the PHP upload limits of the server (upload_max_filesize: %s, post_max_size: %s) do not apply. Import: memory_limit %s, max_execution_time %s s (raised for the import as far as possible; the import runs in steps).
+fa_iconpicker_upload_progress = %s of %s MB transferred (%s %)
+fa_iconpicker_upload_done = upload complete, import follows ...
+fa_iconpicker_import_status = Processing / installation
+fa_iconpicker_import_waiting = waiting for import ...
+fa_iconpicker_import_step_analyse = analysing and extracting package ...
+fa_iconpicker_import_step_icons = importing icons: %s of %s
+fa_iconpicker_import_step_finish = processing CSS, finishing package ...
+fa_iconpicker_import_step_done = installation complete.
+fa_iconpicker_import_step_error = Error:
+fa_iconpicker_import_log_detected = detected: Font Awesome %s %s%s
+fa_iconpicker_import_log_styles = %s family/style combinations, %s icon variants
+fa_iconpicker_import_log_extracted = %s files extracted (CSS, webfonts and configured additional folders)
+fa_iconpicker_import_log_icons = %s icon variants imported
+fa_iconpicker_import_log_css = CSS processed (relative font urls, scoped backend css)
+fa_iconpicker_import_log_css_failed = CSS could not be processed!
+fa_iconpicker_import_log_activated = package was set as active package
+
+# BACKEND INTEGRATION
+fa_iconpicker_backend_integration = Backend integration
+fa_iconpicker_backend_integration_info = In the backend the active package is loaded <b>scoped</b>, so it does not collide with the Font Awesome of REDAXO. Package icons are only rendered inside an element with the class <code>%s</code>, e.g. in your own addons or YForm custom code: <code>&lt;span class="rex-fa-scope"&gt;&lt;i class="fa-solid fa-house"&gt;&lt;/i&gt;&lt;/span&gt;</code>
 
 # CONFIG
 fa_iconpicker_config_rows = rows
 fa_iconpicker_config_columns = columns
 fa_iconpicker_config_offset = additional pages that are added during dynamic reloading
 fa_iconpicker_config_max-pages = maximum concurrent pages in the picker
+fa_iconpicker_config_style-selector = show family and style selector
 fa_iconpicker_config_details-on-hover = on mouseover over icon overlay appears with further info and view and selection of other styles
 fa_iconpicker_config_close-with-button = close via button instead of icon select or click outside the widget
 fa_iconpicker_config_movable = make picker movable [double click to reset]
 fa_iconpicker_config_clear-target = show reset button
 fa_iconpicker_config_multiple = multiple selection [only works with insert-value = "name"]
-fa_iconpicker_config_weights = available styles [T=Thin, L=Light, R=Regular, S=Solid, D=Duotone, B=Brand]
-fa_iconpicker_config_add-weight = add style on insertion [only works with insert-value = "name"]
-fa_iconpicker_config_preview-weight = preview style
+fa_iconpicker_config_families = allowed families [comma separated, * = all, wildcards allowed; e.g. classic,duotone,sharp*,brands]
+fa_iconpicker_config_styles = allowed styles [comma separated, * = all; e.g. thin,light,regular,semibold,solid]
+fa_iconpicker_config_add-style = add family/style classes on insertion, e.g. "fa-sharp fa-thin" [only works with insert-value = "name"]
+fa_iconpicker_config_preview-family = preview family
+fa_iconpicker_config_preview-style = preview style
 fa_iconpicker_config_insert-value = field value to insert into target field [default: "name"]
 fa_iconpicker_config_sort-by = sort field
 fa_iconpicker_config_sort-direction = sort order
 fa_iconpicker_config_hide-search = hide search
 fa_iconpicker_config_hide-latest-used = hide "latest used" section
 fa_iconpicker_config_latest-used-max = icon limit in "latest used " section
-fa_iconpicker_config_icons = explicit list of single, allowed icons [with wildcard option, e.g. fa-arrow*]
+fa_iconpicker_config_icons = explicit list of single, allowed icons [with wildcard option, e.g. arrow*]
 fa_iconpicker_config_class = additional CSS class(es) on wrapper element
 fa_iconpicker_config_icon-class = additional CSS class(es) at icon buttons
 fa_iconpicker_config_onbeforeselect = event handler: before inserting the selection into the target field [1st param: icon button object, 2nd param: target field object]
@@ -49,17 +92,13 @@ fa_iconpicker_config_onbeforeshow = event handler: before showing the widget [1s
 fa_iconpicker_config_onshow = event handler: after displaying the widget [1st param: target field object]
 fa_iconpicker_config_onbeforehide = event handler: before hiding the widget [1st param: target field object]
 fa_iconpicker_config_onhide = event handler: after hiding the widget [1st param: target field object]
+fa_iconpicker_config_backend-global-css = additionally load package css globally (unscoped) in backend
+fa_iconpicker_config_backend-global-css_notice = Not recommended: may collide with the Font Awesome of REDAXO. Default is the scoped variant (class "{0}").
 
 # PICKER WIDGET
 fa_iconpicker_widget_search_placeholder = search icons ...
 fa_iconpicker_widget_label_last_used = last used icons
 fa_iconpicker_widget_label_icons = icon selection
-fa_iconpicker_widget_weight_tooltip_T = thin style (T = Thin)
-fa_iconpicker_widget_weight_tooltip_L = small style (L = Light)
-fa_iconpicker_widget_weight_tooltip_R = regular style (R = Regular)
-fa_iconpicker_widget_weight_tooltip_S = bold style (S = Solid)
-fa_iconpicker_widget_weight_tooltip_D = two-color style (D = Duotone)
-fa_iconpicker_widget_weight_tooltip_B = brands & logos (B = Brand)
 fa_iconpicker_widget_close_tooltip = close picker
 fa_iconpicker_widget_move_tooltip = drag to move<br />double click to reset position
 fa_iconpicker_widget_clear_tooltip = clear target
@@ -68,24 +107,32 @@ fa_iconpicker_widget_icon_details_name = name
 fa_iconpicker_widget_icon_details_code = code
 fa_iconpicker_widget_icon_details_label = label
 fa_iconpicker_widget_icon_details_searchterms = search terms
-fa_iconpicker_widget_icon_details_weights = available styles
+fa_iconpicker_widget_icon_details_weights = available styles (click = switch preview)
 
 # ERRORS
 fa_iconpicker_info_nopackages_free = no Free Packages installed
 fa_iconpicker_info_nopackages_pro = no Pro Packages installed
+fa_iconpicker_error_permission = Permission denied.
+fa_iconpicker_error_no_package = No Font Awesome package could be installed.
 fa_iconpicker_error_upload_not_existing = The upload folder does not exist. Please create it manually here: <b>%s</b>.
 fa_iconpicker_error_upload_not_writable = The upload folder is not writable.
+fa_iconpicker_error_upload_chunk = The upload is incomplete (missing chunk). Please upload again.
 fa_iconpicker_error_file_already_exists = A file with the filename <b>%s</b> already exists.
 fa_iconpicker_error_file_upload_failed = The upload of the file <b>%s</b> failed.
-fa_iconpicker_error_import_desktop = The package <b>%s</b> is intended for desktop applications and is not supported by this AddOn.
+fa_iconpicker_error_file_upload_limit = The upload exceeds the PHP limit of the server (%s).
+fa_iconpicker_error_file_too_big = The file is too big (max. %s MB).
+fa_iconpicker_error_import_desktop = The package <b>%s</b> is intended for desktop applications and is not supported by this AddOn. Please upload the "web" package.
 fa_iconpicker_error_import_extractdata = No valid data could be extracted for the package "%s".
+fa_iconpicker_error_import_nometadata = The package does not contain metadata (metadata/icon-families.yml or metadata/icons.yml).
 fa_iconpicker_error_import_unzip = Unpacking of the package <b>%s</b> failed.
 fa_iconpicker_error_import_unknown_structure = The package "%s" has an invalid file structure. The import was canceled.
+fa_iconpicker_error_import_move = The package folder "%s" could not be created.
+fa_iconpicker_error_import_job = The import job is invalid or expired. Please upload the package again.
 fa_iconpicker_error_input_invalidicon = The selected icon is not part of the current set.
 fa_iconpicker_error_input_invalidicon_multiple = At least 1 selected icon is not part of the current set.
 
 # DROPZONE LIBRARY
-fa_iconpicker_dropzone_dictDefaultMessage = Drop Font Awesome .zip package files here to upload.
+fa_iconpicker_dropzone_dictDefaultMessage = Drop Font Awesome .zip package files (web) here to upload.
 fa_iconpicker_dropzone_dictFallbackMessage = Your browser does not support drag'n'drop file uploads.
 fa_iconpicker_dropzone_dictFileTooBig = File is too big ({{filesize}} MByte). Max filesize: {{maxFilesize}} MByte.
 fa_iconpicker_dropzone_dictInvalidFileType = You can't upload files of this type.
@@ -100,3 +147,35 @@ fa_iconpicker_dropzone_dictMaxFilesExceeded = You can not upload any more files.
 fa_iconpicker_mm_name = font-awesome
 fa_iconpicker_mm_description = Output of current FontAwesome CSS path
 fa_iconpicker_mm_dropdown_name = FontAwesome Icon Picker: Path to frontend CSS
+fa_iconpicker_mm_fontsrc_name = font-awesome-font-src
+fa_iconpicker_mm_fontsrc_description = Adjustment of the path of the font files (woff/eot/etc.) in the package CSS
+fa_iconpicker_mm_fontsrc_dropdown_name = FontAwesome Icon Picker: Path to font files in package CSS
+
+# TEST PAGE
+fa_iconpicker_test = Test
+fa_iconpicker_test_title = Test the picker
+fa_iconpicker_test_intro = Typical configurations to try out with the active package <strong>{0}</strong>. Everything not set via <code>data-fa-*</code> comes from the settings. The matching HTML code is shown below each field.
+fa_iconpicker_test_no_package = There is no active package. Please upload or activate a package under "Packages" first.
+fa_iconpicker_test_default_title = Default
+fa_iconpicker_test_default_text = No attributes: uses the saved settings only. Inserts the icon name, e.g. <code>fa-house</code>.
+fa_iconpicker_test_multiple_title = Multiple selection with style classes
+fa_iconpicker_test_multiple_text = <code>multiple</code> allows several icons, <code>add-style</code> prepends the classes of the selected family and style, e.g. <code>fa-solid fa-house fa-user</code>. Clicking an icon again removes it.
+fa_iconpicker_test_solid_title = Classic Solid only
+fa_iconpicker_test_solid_text = <code>families</code> and <code>styles</code> restrict the selection, <code>preview-family</code>/<code>preview-style</code> set what is shown when opening.
+fa_iconpicker_test_sharp_title = Sharp in Thin and Light (Pro)
+fa_iconpicker_test_sharp_text = Wildcards are possible: <code>sharp*</code> allows Sharp and Sharp Duotone, limited to the Thin and Light styles.
+fa_iconpicker_test_brands_title = Brand icons only
+fa_iconpicker_test_brands_text = Family <code>brands</code> (logos). Brands have no styles, restrictions via <code>styles</code> do not apply.
+fa_iconpicker_test_icons_title = Predefined icon selection
+fa_iconpicker_test_icons_text = <code>icons</code> limits the list by name and wildcards: all <code>user*</code>, everything containing <code>arrow</code> and <code>house</code>. "Latest used" is hidden.
+fa_iconpicker_test_code_title = Unicode instead of name
+fa_iconpicker_test_code_text = <code>insert-value="code"</code> inserts the unicode value (e.g. <code>f015</code>), e.g. for CSS <code>content</code>. Other options: <code>name</code>, <code>label</code>, <code>svg</code>.
+fa_iconpicker_test_compact_title = Compact widget
+fa_iconpicker_test_compact_text = 6 columns × 4 rows, no family/style selection, no details tooltip, not movable. Family and style then come from the settings.
+fa_iconpicker_test_events_title = Event handlers
+fa_iconpicker_test_events_text = <code>onbeforeselect</code> and <code>onselect</code> refer to global JS functions. Calls are logged below. <code>return false</code> in <code>onbeforeselect</code> would cancel the selection.
+fa_iconpicker_test_svg_title = SVG code in textarea
+fa_iconpicker_test_svg_text = <code>insert-value="svg"</code> inserts the SVG code of the icon in the selected family and style, independent of the font CSS. Preview on the right.
+fa_iconpicker_test_dynamic_title = Dynamically added fields (repeater)
+fa_iconpicker_test_dynamic_text = Fields inserted into the DOM later (e.g. MForm repeater, mblock) are initialized automatically; the widget is cleaned up when the field is removed. The value is also reported via native <code>input</code>/<code>change</code> events (important for Alpine.js <code>x-model</code>), see log.
+fa_iconpicker_test_dynamic_add = Add field
