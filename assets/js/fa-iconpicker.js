@@ -17,8 +17,7 @@ class FAPicker {
     searchTimeout = null;
     scrollPagingDelay = 200; // ms
     scrollPagingTimeout = null;
-    latestUsedCookieName = 'rex-fa-iconpicker-latest';
-    latestUsedLimit = 10;
+    latestUsedCookieName = 'rex-fa-iconpicker-latest-v2';
 
     tooltipSettings = {
         delay: {
@@ -29,9 +28,11 @@ class FAPicker {
 
     // current settings
     maxPages = 0;
-    pagesLoaded = 0;
     activeIcons = {};
-    availableWeights = [];
+    styles = [];          // available family/style combinations [{key, family, style, familyLabel, styleLabel, short, classes}]
+    families = [];        // available families [{family, label}]
+    classTokens = [];     // all class tokens of styles (to strip from target values)
+    stylesLoaded = false;
     iconRequest = null;
     scrollPagingLastPos = 0;
 
@@ -67,40 +68,129 @@ class FAPicker {
     }
 
     /**
+     * escape string for html output
+     */
+    static escape(value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    /**
+     * map settings of addon versions < 2.0 (weights T/L/R/S/D/B) to families/styles
+     */
+    static mapLegacyConfig(config) {
+        const styleMap = {T: 'thin', L: 'light', R: 'regular', S: 'solid'};
+        const previewMap = {
+            T: ['classic', 'thin'], L: ['classic', 'light'], R: ['classic', 'regular'],
+            S: ['classic', 'solid'], D: ['duotone', 'solid'], B: ['brands', 'brands']
+        };
+
+        if(config['weights'] !== undefined) {
+            let weights = String(config['weights']).toUpperCase();
+            let families = {}, styles = {};
+
+            for(const weight of weights) {
+                if(styleMap[weight]) {
+                    families['classic'] = true;
+                    styles[styleMap[weight]] = true;
+                } else if(weight == 'D') {
+                    families['duotone'] = true;
+                    styles['solid'] = true;
+                } else if(weight == 'B') {
+                    families['brands'] = true;
+                }
+            }
+
+            if(weights.length < 6) {
+                config['families'] = Object.keys(families).join(',') || '*';
+                config['styles'] = Object.keys(styles).join(',') || '*';
+            }
+
+            delete config['weights'];
+        }
+
+        if(config['preview-weight'] !== undefined) {
+            let preview = previewMap[String(config['preview-weight']).toUpperCase()];
+
+            if(preview) {
+                config['preview-family'] = preview[0];
+                config['preview-style'] = preview[1];
+            }
+
+            delete config['preview-weight'];
+        }
+
+        if(config['add-weight'] !== undefined) {
+            config['add-style'] = config['add-weight'];
+            delete config['add-weight'];
+        }
+
+        if(config['weight-selector'] !== undefined) {
+            config['style-selector'] = config['weight-selector'];
+            delete config['weight-selector'];
+        }
+
+        return config;
+    }
+
+    /**
      * set configs
      * @param config user settings
      */
     applyConfig(config = {}) {
-        // set settings and merge with
-        let currentSettings = this.config = Object.assign({}, FAPickerSettings);
+        let currentSettings = Object.assign({}, FAPickerSettings);
+        let attributeSettings = {};
+
+        // legacy attributes
+        ['weights', 'preview-weight', 'add-weight', 'weight-selector'].forEach((key) => {
+            let value = this.target.attr('data-fa-' + key);
+
+            if(value !== undefined) {
+                attributeSettings[key] = (key == 'add-weight' || key == 'weight-selector' ? parseInt(value) == 1 : value);
+            }
+        });
+
+        attributeSettings = FAPicker.mapLegacyConfig(attributeSettings);
 
         for (const [key, value] of Object.entries(currentSettings)) {
-            let customSetting = 'data-fa-'+ key;
+            let attr = this.target.attr('data-fa-'+ key);
 
-            if($(this.target).attr(customSetting) != undefined) {
-                switch(typeof(value)) {
-                    case 'boolean':
-                        currentSettings[key] = (parseInt($(this.target).attr(customSetting)) == 1 ? true : false);
-                        break;
+            if(attr == undefined) {
+                continue;
+            }
 
-                    case 'number':
-                        currentSettings[key] = parseInt($(this.target).attr(customSetting));
-                        break;
+            switch(typeof(value)) {
+                case 'boolean':
+                    attributeSettings[key] = (parseInt(attr) == 1);
+                    break;
 
-                    default:
-                        // if(typeof(value) == null && /^data-fa-on/.test(customSetting)) {
-                        // }
-                        currentSettings[key] = $(this.target).attr(customSetting);
-                        break;
-                }
+                case 'number':
+                    attributeSettings[key] = parseInt(attr);
+                    break;
+
+                default:
+                    attributeSettings[key] = attr;
+                    break;
             }
         }
 
-        // apply user settings
-        currentSettings = Object.assign(currentSettings, config);
+        // apply attribute and user settings
+        this.config = Object.assign(currentSettings, attributeSettings, FAPicker.mapLegacyConfig(Object.assign({}, config)));
+    }
 
-        // apply
-        this.config = currentSettings;
+    /**
+     * request data
+     */
+    requestData(data = {}) {
+        const urlParams = new URLSearchParams(window.location.search);
+
+        return Object.assign({
+            "page": urlParams.get('page'),
+            "rex-api-call": "fa_iconpicker",
+            "families": this.config['families'],
+            "styles": this.config['styles'],
+            "icons": this.config['icons']
+        }, data);
     }
 
     /**
@@ -108,30 +198,31 @@ class FAPicker {
      */
     initWidget() {
         const _self = this;
+        const scope = FAPickerPackage.scopeClass || 'rex-fa-scope';
 
-        let _widget = this.widget = $(
-            '<div class="fa-iconpicker-widget weight-'+ this.config['preview-weight'] +' hidden">' +
+        this.widget = $(
+            '<div class="fa-iconpicker-widget hidden">' +
                 '<div class="fa-iconpicker-inner">'+
-                    '<div class="fa-iconpicker-search hidden"><input type="text" placeholder="'+ FAPickerAddonI18N['fa_iconpicker_widget_search_placeholder'] +'"></div>' +
+                    '<div class="fa-iconpicker-search hidden"><input type="text" placeholder="'+ FAPicker.escape(FAPickerAddonI18N['fa_iconpicker_widget_search_placeholder']) +'"></div>' +
+                    '<div class="fa-iconpicker-family hidden"><select></select></div>' +
                     '<div class="fa-iconpicker-latest hidden">' +
                         '<label>'+ FAPickerAddonI18N['fa_iconpicker_widget_label_last_used'] +'</label>' +
-                        '<div class="fa-iconpicker-latest-wrapper"></div>' +
+                        '<div class="fa-iconpicker-latest-wrapper '+ scope +'"></div>' +
                     '</div>' +
                     '<div class="fa-iconpicker-icons">' +
                         '<label>'+ FAPickerAddonI18N['fa_iconpicker_widget_label_icons'] +' <span class="fa-iconpicker-icons-count"></span></label>' +
-                        '<div class="fa-iconpicker-icons-wrapper">' +
+                        '<div class="fa-iconpicker-icons-wrapper '+ scope +'">' +
                             '<div class="fa-iconpicker-pager"></div>' +
                             '<div class="fa-iconpicker-no-icons hidden">'+ FAPickerAddonI18N['fa_iconpicker_widget_no_icons'] +'</div>' +
                         '</div>' +
                     '</div>' +
                 '</div>'+
-                '<div class="fa-iconpicker-package-info">'+ FAPickerPackage.version +' '+ FAPickerPackage.variant +'<span class="hidden">'+ FAPickerAddonI18N['fa_iconpicker_packages_subset'] +'</span></div>' +
-                '<div class="fa-iconpicker-close hidden"><button data-toggle="tooltip" data-placement="right" title="'+ FAPickerAddonI18N['fa_iconpicker_widget_close_tooltip'] +'"><i class="fa far fa-times"></i></button></div>' +
-                '<div class="fa-iconpicker-move hidden"><button><i class="fa far fa-arrows"></i></button></div>' +
-                '<div class="fa-iconpicker-clear hidden"><button data-toggle="tooltip" data-placement="right" title="'+ FAPickerAddonI18N['fa_iconpicker_widget_clear_tooltip'] +'"><i class="fa far fa-ban"></i></button></div>' +
-                '<div class="fa-iconpicker-weights hidden"></div>' +
+                '<div class="fa-iconpicker-package-info">'+ FAPicker.escape(FAPickerPackage.version) +' '+ FAPicker.escape(FAPickerPackage.variant) +'<span class="hidden">'+ FAPickerAddonI18N['fa_iconpicker_packages_subset'] +'</span></div>' +
+                '<div class="fa-iconpicker-close hidden"><button type="button" data-toggle="tooltip" data-placement="right" title="'+ FAPicker.escape(FAPickerAddonI18N['fa_iconpicker_widget_close_tooltip']) +'"><i class="rex-icon fa-times"></i></button></div>' +
+                '<div class="fa-iconpicker-move hidden"><button type="button"><i class="rex-icon fa-arrows-alt"></i></button></div>' +
+                '<div class="fa-iconpicker-clear hidden"><button type="button" data-toggle="tooltip" data-placement="right" title="'+ FAPicker.escape(FAPickerAddonI18N['fa_iconpicker_widget_clear_tooltip']) +'"><i class="rex-icon fa-ban"></i></button></div>' +
+                '<div class="fa-iconpicker-styles hidden"></div>' +
             '</div>');
-        //  data-toggle="tooltip" data-placement="right" title="'+ FAPickerAddonI18N['fa_iconpicker_widget_move_tooltip'] +'"
 
         this.widget.appendTo("body");
 
@@ -146,8 +237,10 @@ class FAPicker {
         }
 
         // set dimensions
-        this.widget.find(".fa-iconpicker-icons .fa-iconpicker-icons-wrapper").css('width', ((this.config.columns * this.iconLength) + this.scrollbarSpace) +'px');
+        let width = ((this.config.columns * this.iconLength) + this.scrollbarSpace) +'px';
+        this.widget.find(".fa-iconpicker-icons .fa-iconpicker-icons-wrapper").css('width', width);
         this.widget.find(".fa-iconpicker-icons .fa-iconpicker-icons-wrapper").css('height', (this.config.rows * this.iconLength) +'px');
+        this.widget.find(".fa-iconpicker-family").css('width', width);
 
         // handle search
         if(!this.config['hide-search']) {
@@ -159,16 +252,11 @@ class FAPicker {
         // handle latest used
         if(!this.config['hide-latest-used']) {
             this.widget.addClass("with-latest-used");
-            this.widget.find(".fa-iconpicker-latest").css('width', ((this.config.columns * this.iconLength) + this.scrollbarSpace) +'px');
+            this.widget.find(".fa-iconpicker-latest").css('width', width);
             this.widget.find(".fa-iconpicker-latest").removeClass("hidden");
 
-            this.widget.find(".fa-iconpicker-latest").scroll(function(e){
-                if(_self.iconTooltipTimeout != null) {
-                    clearTimeout(_self.iconTooltipTimeout);
-                    _self.iconTooltipTimeout = null;
-                }
-
-                $(_self.details).remove();
+            this.widget.find(".fa-iconpicker-latest").scroll(function(){
+                _self.clearDetails();
             });
         }
 
@@ -180,10 +268,14 @@ class FAPicker {
             });
         } else {
             $(document).click((event) => {
+                // target removed from dom while handling the click (e.g. re-rendered style buttons) -> not an outside click
+                if (!document.documentElement.contains(event.target)) {
+                    return;
+                }
+
                 if (!$(event.target).closest(_self.widget).length &&
                     !$(event.target).closest(_self.target).length &&
                     !$(event.target).closest(_self.details).length &&
-                    !$(event.target).closest(_self.widget).find(".fa-iconpicker-latest-wrapper").length &&
                     !_self.widget.hasClass("hidden")
                 ) {
                     _self.hideWidget();
@@ -203,8 +295,6 @@ class FAPicker {
                 document.onmouseup = stopDragPicker;
                 document.onmousemove = dragPicker;
 
-                _self.widget.data("drag-start-x", e.clientX);
-                _self.widget.data("drag-start-y", e.clientY + $("html").scrollTop());
                 _self.widget.data("drag-start-offset-x", e.clientX - _self.widget.offset().left);
                 _self.widget.data("drag-start-offset-y", e.clientY + $("html").scrollTop() - _self.widget.offset().top);
                 _self.widget.addClass("moving");
@@ -239,7 +329,7 @@ class FAPicker {
             this.widget.addClass("with-clear-button");
 
             this.widget.find(".fa-iconpicker-clear").removeClass("hidden").children("button").click(function() {
-                _self.target.val("");
+                _self.target.val("").trigger("change");
                 _self.activeIcons = {};
 
                 // remove active class from all buttons
@@ -250,13 +340,19 @@ class FAPicker {
             });
         }
 
+        // family selector
+        this.widget.find(".fa-iconpicker-family select").on("change", function() {
+            let family = $(this).val();
+            let styles = _self.getStylesOfFamily(family);
+            let style = styles.find((s) => s.style == _self.config['preview-style']) || styles.find((s) => s.style == 'regular') || styles[0];
+
+            if(style) {
+                _self.setPreviewStyle(style.family, style.style);
+            }
+        });
+
         // handle paging by scrolling
         this.initPaging();
-
-        // create weight selector and callbacks
-        if(this.config['weight-selector']) {
-            this.loadAvailableWeights();
-        }
 
         // bind events to target
         this.target.bind("focusin", function(){
@@ -267,7 +363,7 @@ class FAPicker {
         this.widget.find('[data-toggle="tooltip"]').tooltip(this.tooltipSettings);
 
         // on document scroll move active picker
-        $(document).scroll(function(e) {
+        $(document).scroll(function() {
             if(!_self.widget.hasClass("hidden")) {
                 _self.setPickerPosition();
             }
@@ -275,8 +371,35 @@ class FAPicker {
             $(_self.details).remove();
         });
 
-        // load icons
-        this.loadIcons();
+        // load available styles, then icons
+        this.loadStyles();
+    }
+
+    /**
+     * clear icon details overlay
+     */
+    clearDetails() {
+        if(this.iconTooltipTimeout != null) {
+            clearTimeout(this.iconTooltipTimeout);
+            this.iconTooltipTimeout = null;
+        }
+
+        $(this.details).remove();
+    }
+
+    /**
+     * call event handler (function or name of global function)
+     */
+    callHandler(name, ...args) {
+        let handler = this.config[name];
+
+        if(typeof(handler) == "function") {
+            return handler(...args);
+        } else if(typeof(handler) == "string" && handler != "" && typeof(window[handler]) == "function") {
+            return window[handler](...args);
+        }
+
+        return true;
     }
 
     /**
@@ -284,17 +407,8 @@ class FAPicker {
      */
     showWidget() {
         const _self = this;
-        let ret = true;
 
-        if(_self.config.onbeforeshow) {
-            if (typeof (_self.config.onbeforeshow) == "function") {
-                ret =_self.config.onbeforeshow(_self.target[0]);
-            } else if (typeof (_self.config.onbeforeshow) == "string") {
-                ret = window[_self.config.onbeforeshow](_self.target[0]);
-            }
-        }
-
-        if(ret === false) {
+        if(this.callHandler('onbeforeshow', this.target[0]) === false) {
             return;
         }
 
@@ -306,13 +420,7 @@ class FAPicker {
             this.widget.animate({
                 opacity: 1
             }, this.fadeInSpeed, function() {
-                if(_self.config.onshow) {
-                    if (typeof (_self.config.onshow) == "function") {
-                        ret =_self.config.onshow(_self.target[0]);
-                    } else if (typeof (_self.config.onshow) == "string") {
-                        ret = window[_self.config.onshow](_self.target[0]);
-                    }
-                }
+                _self.callHandler('onshow', _self.target[0]);
             });
         } else {
             this.setPickerPosition();
@@ -323,37 +431,13 @@ class FAPicker {
      * hide picker widget
      */
     hideWidget() {
-        const _self = this;
-        let ret = true;
-
-        if(_self.config.onbeforehide) {
-            if (typeof (_self.config.onbeforehide) == "function") {
-                ret =_self.config.onbeforehide(_self.target[0]);
-            } else if (typeof (_self.config.onbeforehide) == "string") {
-                ret = window[_self.config.onbeforehide](_self.target[0]);
-            }
-        }
-
-        if(ret === false) {
+        if(this.callHandler('onbeforehide', this.target[0]) === false) {
             return;
         }
 
         this.widget.addClass("hidden");
-
-        if(this.iconTooltipTimeout != null) {
-            clearTimeout(this.iconTooltipTimeout);
-            this.iconTooltipTimeout = null;
-        }
-
-        $(this.details).remove();
-
-        if(_self.config.onhide) {
-            if (typeof (_self.config.onhide) == "function") {
-                ret =_self.config.onhide(_self.target[0]);
-            } else if (typeof (_self.config.onhide) == "string") {
-                ret = window[_self.config.onhide](_self.target[0]);
-            }
-        }
+        this.clearDetails();
+        this.callHandler('onhide', this.target[0]);
     }
 
     /**
@@ -377,12 +461,156 @@ class FAPicker {
     }
 
     /**
+     * styles of a family
+     */
+    getStylesOfFamily(family) {
+        return this.styles.filter((s) => s.family == family);
+    }
+
+    /**
+     * style object by family and style
+     */
+    getStyle(family, style) {
+        return this.styles.find((s) => s.family == family && s.style == style) || null;
+    }
+
+    /**
+     * classes of current preview style
+     */
+    getPreviewClasses() {
+        let style = this.getStyle(this.config['preview-family'], this.config['preview-style']);
+        return style ? style.classes : '';
+    }
+
+    /**
+     * load available family/style combinations of active package
+     */
+    loadStyles() {
+        const _self = this;
+
+        $.ajax({
+            url: 'index.php',
+            type: 'POST',
+            cache: false,
+            dataType: 'json',
+            data: this.requestData({"method": "get-styles"}),
+
+            success: function(data) {
+                _self.styles = data.styles || [];
+                _self.families = data.families || [];
+                _self.classTokens = data.classTokens || [];
+                _self.stylesLoaded = true;
+
+                // check preview style, fallback to first available
+                if(!_self.getStyle(_self.config['preview-family'], _self.config['preview-style'])) {
+                    let styles = _self.getStylesOfFamily(_self.config['preview-family']);
+                    let fallback = styles.find((s) => s.style == _self.config['preview-style']) ||
+                                   _self.styles.find((s) => s.style == _self.config['preview-style']) ||
+                                   _self.styles.find((s) => s.family == 'classic' && s.style == 'regular') ||
+                                   styles[0] || _self.styles[0];
+
+                    if(fallback) {
+                        _self.config['preview-family'] = fallback.family;
+                        _self.config['preview-style'] = fallback.style;
+                    }
+                }
+
+                _self.renderStyleSelector();
+                _self.loadIcons();
+                _self.updateLatestUsed();
+            }
+        });
+    }
+
+    /**
+     * render family select and style buttons
+     */
+    renderStyleSelector() {
+        const _self = this;
+        let familyWrapper = this.widget.find(".fa-iconpicker-family");
+        let familySelect = familyWrapper.children("select");
+        let styleSelector = this.widget.children(".fa-iconpicker-styles");
+
+        familySelect.empty();
+        styleSelector.empty();
+
+        if(!this.config['style-selector']) {
+            familyWrapper.addClass("hidden");
+            styleSelector.addClass("hidden");
+            return;
+        }
+
+        // families
+        this.families.forEach((family) => {
+            $('<option>').val(family.family).text(family.label).appendTo(familySelect);
+        });
+
+        familySelect.val(this.config['preview-family']);
+        familyWrapper.toggleClass("hidden", this.families.length < 2);
+        this.widget.toggleClass("with-family-selector", this.families.length > 1);
+
+        // styles of current family
+        let styles = this.getStylesOfFamily(this.config['preview-family']);
+
+        styles.forEach((style) => {
+            $('<button type="button" value="'+ FAPicker.escape(style.style) +'" '+
+                (this.config['preview-style'] == style.style ? 'class="active" ' : '') +
+                'data-toggle="tooltip" data-placement="left" title="'+ FAPicker.escape(style.familyLabel + ' ' + style.styleLabel) +'">'+
+                FAPicker.escape(style.short) +
+              '</button>')
+                .appendTo(styleSelector)
+                .click(function() {
+                    _self.setPreviewStyle(_self.config['preview-family'], $(this).val());
+                });
+        });
+
+        styleSelector.toggleClass("hidden", styles.length < 2);
+        styleSelector.find('[data-toggle="tooltip"]').tooltip(this.tooltipSettings);
+    }
+
+    /**
+     * set preview family/style
+     */
+    setPreviewStyle(family, style) {
+        if(family == this.config['preview-family'] && style == this.config['preview-style']) {
+            return;
+        }
+
+        if(!this.getStyle(family, style)) {
+            return;
+        }
+
+        let familyChanged = (family != this.config['preview-family']);
+
+        this.config['preview-family'] = family;
+        this.config['preview-style'] = style;
+
+        // same family: only switch active button (keeps clicked button in dom), otherwise render styles of new family
+        if(familyChanged) {
+            this.widget.find(".fa-iconpicker-styles .tooltip").remove();
+            this.renderStyleSelector();
+        } else {
+            this.widget.find(".fa-iconpicker-styles > button").each(function() {
+                $(this).toggleClass("active", $(this).val() == style);
+            });
+        }
+        this.loadIcons();
+
+        if(this.config['add-style'] && this.config['insert-value'] == 'name' && Object.keys(this.activeIcons).length > 0) {
+            this.updateTargetValue();
+        }
+    }
+
+    /**
      * load page(s) with icons
      * @param page(int or null)
      */
     loadIcons(page = null) {
-        const urlParams = new URLSearchParams(window.location.search);
         const _self = this;
+
+        if(!this.stylesLoaded) {
+            return;
+        }
 
         let pager = _self.widget.find(".fa-iconpicker-pager");
         let noIcons = _self.widget.find(".fa-iconpicker-no-icons");
@@ -403,12 +631,17 @@ class FAPicker {
             }
         }
 
-        let data = Object.assign({
-            "page": urlParams.get('page'),
-            "rex-api-call": "fa_iconpicker",
+        let data = this.requestData({
             "icon-page": page,
-            "icon-search": $.trim(_self.widget.find(".fa-iconpicker-search").children().val())
-        }, this.config);
+            "icon-search": $.trim(_self.widget.find(".fa-iconpicker-search").children().val()),
+            "preview-family": this.config['preview-family'],
+            "preview-style": this.config['preview-style'],
+            "rows": this.config['rows'],
+            "columns": this.config['columns'],
+            "offset": this.config['offset'],
+            "sort-by": this.config['sort-by'],
+            "sort-direction": this.config['sort-direction']
+        });
 
         _self.iconRequest = $.ajax({
             url: 'index.php',
@@ -424,7 +657,7 @@ class FAPicker {
 
                 // create pages
                 if(page == null) {
-                    _self.maxPages = Math.ceil(data.iconCount / (_self.config.columns * _self.config.rows));
+                    _self.maxPages = Math.ceil(data.iconCount / iconsPerPage);
 
                     for(let i=0 ; i<_self.maxPages ; i++) {
                         $('<div class="fa-iconpicker-page" data-index="'+ i +'" data-page="'+ (i+1) + ' / ' + _self.maxPages +'" style="height: '+ (_self.config.rows * _self.iconLength) +'px;"></div>').appendTo(pager);
@@ -454,66 +687,15 @@ class FAPicker {
                         targetPage.addClass("filled");
                     }
 
-                    let searchTerms = JSON.parse(data.icons[i].searchterms);
-
-                    $('<button ' +
-                        'data-id="'+ data.icons[i].id +'" ' +
-                        'data-name="'+ data.icons[i].name +'" ' +
-                        'data-code="'+ data.icons[i].code +'" ' +
-                        'data-label="'+ data.icons[i].label +'" ' +
-                        'data-svg-hash="'+ data.icons[i]['svg-hash'] +'" ' +
-                        'data-search-terms="'+ searchTerms.join(", ") +'" ' +
-                        'data-weights="'+ data.icons[i].allweights +'">' +
-                            '<i class="fa'+ _self.config['preview-weight'].toLowerCase() +' fa-'+ data.icons[i].name +'"></i>' +
-                      '</button>')
-                        .appendTo(targetPage);
+                    _self.createIconButton(data.icons[i], data.classes).appendTo(targetPage);
                 }
 
                 // bind events to buttons
-                let buttons = pager.find("button:not(.initialized)");
-
-                // bind selector
-                buttons.click(function(e) {
-                    e.stopPropagation();
-
-                    let ret = true;
-
-                    // before select event
-                    if(_self.config.onbeforeselect) {
-                        if (typeof (_self.config.onbeforeselect) == "function") {
-                            ret = _self.config.onbeforeselect(this, _self.target[0]);
-                        } else if (typeof (_self.config.onbeforeselect) == "string") {
-                            ret = window[_self.config.onbeforeselect](this, _self.target[0]);
-                        }
-                    }
-
-                    if(ret === false) {
-                        return;
-                    }
-
-                    _self.selectIcon($(this));
-                });
-
-                // bind details
-                if(_self.config['details-on-hover']) {
-                    buttons.mouseenter(function(e) {
-                        _self.showIconDetails($(this));
-                    });
-
-                    buttons.mouseleave(function(e){
-                        if(_self.iconTooltipTimeout != null) {
-                            clearTimeout(_self.iconTooltipTimeout);
-                            _self.iconTooltipTimeout = null;
-                        }
-                    });
-                }
-
-                buttons.addClass("initialized");
+                _self.bindIconButtons(pager.find("button:not(.initialized)"));
 
                 // sync and update
                 _self.syncIconSelection(function(){
-                    _self.updateTargetValue();
-                    _self.updateLatestUsed();
+                    _self.markActiveButtons();
                 });
 
                 // insert count
@@ -526,59 +708,59 @@ class FAPicker {
     }
 
     /**
-     * load available weights
-     * @param page
+     * create icon button
      */
-    loadAvailableWeights() {
-        const urlParams = new URLSearchParams(window.location.search);
+    createIconButton(icon, classes) {
+        let searchTerms = [];
+
+        try {
+            searchTerms = JSON.parse(icon.searchterms || '[]') || [];
+        } catch (e) {}
+
+        return $('<button type="button" ' +
+            'class="'+ FAPicker.escape(this.config['icon-class']) +'" ' +
+            'data-id="'+ FAPicker.escape(icon.id) +'" ' +
+            'data-name="'+ FAPicker.escape(icon.name) +'" ' +
+            'data-code="'+ FAPicker.escape(icon.code) +'" ' +
+            'data-label="'+ FAPicker.escape(icon.label) +'" ' +
+            'data-svg-hash="'+ FAPicker.escape(icon['svg-hash']) +'" ' +
+            'data-search-terms="'+ FAPicker.escape(searchTerms.join(", ")) +'" ' +
+            'data-styles="'+ FAPicker.escape(icon.allstyles) +'" ' +
+            'data-classes="'+ FAPicker.escape(classes) +'">' +
+                '<i class="'+ FAPicker.escape(classes) +' fa-'+ FAPicker.escape(icon.name) +'"></i>' +
+          '</button>');
+    }
+
+    /**
+     * bind click/hover events to icon buttons
+     */
+    bindIconButtons(buttons) {
         const _self = this;
 
-        let data = {
-            "page": urlParams.get('page'),
-            "rex-api-call": "fa_iconpicker",
-            "method": "get-available-weights",
-            "weights": _self.config.weights
-        };
+        buttons.click(function(e) {
+            e.stopPropagation();
 
-        $.ajax({
-            url: 'index.php',
-            type: 'POST',
-            async: true,
-            cache: false,
-            dataType: 'text',
-            data: data,
-
-            success: function(data) {
-                let weights = _self.config.weights;
-
-                if($.trim(data) != "") {
-                    weights = _self.availableWeights = data;
-                }
-
-                let $weightSelector = _self.widget.children(".fa-iconpicker-weights");
-                $weightSelector.removeClass("hidden");
-
-                for(let i=0 ; i<weights.length ; i++) {
-                    $('<button value="'+ weights[i] +'" '+
-                        (_self.config['preview-weight'] == weights[i] ? 'class="active"' : '') +
-                        'data-toggle="tooltip" data-placement="left" title="'+ FAPickerAddonI18N['fa_iconpicker_widget_weight_tooltip_' + weights[i]] +'">'+
-                        weights[i] +
-                      '</button>').appendTo($weightSelector);
-
-                    $weightSelector.children('button[value="'+ weights[i] +'"]').click(function(){
-                        _self.setPreviewWeight($(this).val());
-                    });
-                }
-
-                // check if avaiblable weights match desired preview weight, revert to first if not
-                if($weightSelector.children('button.active').length == 0) {
-                    $weightSelector.children('button:first-child').click();
-                }
-
-                // enable delayed tooltips for picker tools
-                $weightSelector.find('[data-toggle="tooltip"]').tooltip(_self.tooltipSettings);
+            if(_self.callHandler('onbeforeselect', this, _self.target[0]) === false) {
+                return;
             }
+
+            _self.selectIcon($(this));
         });
+
+        if(_self.config['details-on-hover']) {
+            buttons.mouseenter(function() {
+                _self.showIconDetails($(this));
+            });
+
+            buttons.mouseleave(function(){
+                if(_self.iconTooltipTimeout != null) {
+                    clearTimeout(_self.iconTooltipTimeout);
+                    _self.iconTooltipTimeout = null;
+                }
+            });
+        }
+
+        buttons.addClass("initialized");
     }
 
     /**
@@ -586,29 +768,18 @@ class FAPicker {
      * @param iconID
      */
     async loadSVG(iconID) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const _self = this;
-
-        let data = {
-            "page": urlParams.get('page'),
-            "rex-api-call": "fa_iconpicker",
-            "method": "get-icon-svg",
-            "icon-id": iconID
-        };
-
-        let result;
-
         try {
-            result = await $.ajax({
+            return await $.ajax({
                 url: 'index.php',
                 type: 'POST',
                 async: true,
                 cache: false,
                 dataType: 'text',
-                data: data
+                data: this.requestData({
+                    "method": "get-icon-svg",
+                    "icon-id": iconID
+                })
             });
-
-            return result;
         } catch (error) {
             console.error(error);
         }
@@ -625,7 +796,7 @@ class FAPicker {
             return;
         }
 
-        search.keyup(function(e) {
+        search.keyup(function() {
             if (_self.searchTimeout != null) {
                 clearTimeout(_self.searchTimeout);
                 _self.searchTimeout = null;
@@ -643,19 +814,13 @@ class FAPicker {
     initPaging() {
         const _self = this;
 
-        this.widget.find(".fa-iconpicker-icons-wrapper").scroll(function(e){
+        this.widget.find(".fa-iconpicker-icons-wrapper").scroll(function(){
             if(_self.scrollPagingTimeout != null) {
                 clearTimeout(_self.scrollPagingTimeout);
                 _self.scrollPagingTimeout = null;
             }
 
-            if(_self.iconTooltipTimeout != null) {
-                clearTimeout(_self.iconTooltipTimeout);
-                _self.iconTooltipTimeout = null;
-            }
-
-            // clear tooltips
-            $(_self.details).remove();
+            _self.clearDetails();
 
             let pages = _self.widget.find(".fa-iconpicker-icons-wrapper .fa-iconpicker-pager .fa-iconpicker-page");
             let direction = (_self.scrollPagingLastPos < this.scrollTop ? 'down' : 'up');
@@ -665,7 +830,7 @@ class FAPicker {
                 // detect closest page
                 let pageFound = false;
 
-                pages.each(function(idx){
+                pages.each(function(){
                     if(pageFound !== false) {
                         return;
                     }
@@ -678,7 +843,6 @@ class FAPicker {
                        ) /* fallback condition */
                     ) {
                         pageFound = ($(this).hasClass("filled") ? true : parseInt($(this).attr("data-index")));
-                        return;
                     }
                 });
 
@@ -690,38 +854,22 @@ class FAPicker {
     }
 
     /**
-     * set preview weight
+     * split target value into single values (style classes are stripped)
      */
-    setPreviewWeight(weight) {
-        let weightSelection = this.widget.children(".fa-iconpicker-weights").children("button");
+    getTargetValues() {
+        let value = $.trim(this.target.val());
 
-        if(!this.widget.children(".fa-iconpicker-weights").hasClass("hidden") && weightSelection.filter(".active").val() == weight) {
-            return;
+        if(value == "") {
+            return [];
         }
 
-        weightSelection.removeClass("active");
-        weightSelection.filter("[value="+ weight +"]").addClass("active");
-
-        // set new preview weight
-        let lastWeight = this.config['preview-weight'];
-        this.config['preview-weight'] = weight;
-
-        // replace preview weight class in picker widget wrapper
-        this.widget.attr('class', function(i, c){
-            return c.replace(/(^|\s)weight-\S+/g, '');
-        });
-
-        this.widget.addClass("weight-"+ weight);
-
-        // search new list on subset scenarios and when switing from or to brand icons
-        if(FAPickerPackage.subset != null || (lastWeight != "B" && weight == "B") || (lastWeight == "B" && weight != "B")) {
-            this.loadIcons();
-        } else {
-            this.widget.find(".fa-iconpicker-pager button i").toggleClass("fad", (weight == "D"));
-            this.updateTargetValue();
+        if(this.config['insert-value'] == "svg") {
+            return value.split("</svg>").map((v) => $.trim(v)).filter((v) => v != "").map((v) => v + '</svg>');
         }
 
-        // TODO: add callback "onpreviewweightchange"
+        let tokens = this.classTokens.length ? this.classTokens : ['fa', 'fat', 'fal', 'far', 'fas', 'fad', 'fab'];
+
+        return value.split(/\s+/).filter((v) => v != "" && (this.config['insert-value'] != 'name' || tokens.indexOf(v) === -1));
     }
 
     /**
@@ -739,8 +887,8 @@ class FAPicker {
         let name = button.attr("data-name");
         let iconValue = (_self.config['insert-value'] == "svg" ? button.attr("data-svg-hash") : button.attr("data-"+ this.config['insert-value']));
 
-        new Promise((resolve, reject) => {
-            if(_self.config['insert-value'] != "svg" || button.hasClass("active")) {
+        new Promise((resolve) => {
+            if(_self.config['insert-value'] != "svg" || _self.activeIcons[name] != undefined) {
                 resolve();
                 return;
             }
@@ -753,42 +901,29 @@ class FAPicker {
                 resolve();
             });
         }).then(() => {
-            // reset value
-            if(!_self.config.multiple) {
-                _self.target.val("");
-            }
-
-            // remove active class from all buttons
-            _self.widget.find(".fa-iconpicker-pager .fa-iconpicker-page button").removeClass("active");
-            $(_self.details).find("button").removeClass("active");
-
             // add icon data to target
             if(_self.activeIcons[name] == undefined) {
                 if(!_self.config.multiple) {
                     _self.activeIcons = {};
+                    _self.target.val("");
                 }
 
                 _self.activeIcons[name] = (_self.config['insert-value'] == "name" ? "fa-" : "") + iconValue;
             }
-            // remove icon from selection
+            // remove icon from selection (and from target value, otherwise it would be kept as "unsynced" value)
             else {
+                let removed = _self.activeIcons[name];
+                let delimiter = (_self.config['insert-value'] == 'svg' ? '' : ' ');
+
+                _self.target.val(_self.getTargetValues().filter((v) => v != removed).join(delimiter));
                 delete _self.activeIcons[name];
                 isDelete = true;
             }
 
-            let callback = function() {
-                if(_self.config.onselect) {
-                    if (typeof (_self.config.onselect) == "function") {
-                        _self.config.onselect(name, isDelete, _self.target[0]);
-                    } else if (typeof (_self.config.onselect) == "string") {
-                        window[_self.config.onselect](name, isDelete, _self.target[0]);
-                    }
-                }
-
-                _self.updateLatestUsed(!isDelete ? name : null);
-            };
-
-            _self.updateTargetValue(callback);
+            _self.updateTargetValue(function() {
+                _self.callHandler('onselect', name, isDelete, _self.target[0]);
+                _self.updateLatestUsed(!isDelete ? button : null);
+            });
         });
     }
 
@@ -799,48 +934,33 @@ class FAPicker {
     syncIconSelection(callback = function(){}) {
         const _self = this;
 
-        let targetVal = (_self.config['insert-value'] == "svg" ? _self.target.val().split("</svg>") : _self.target.val().replace(/^fa[tlrsdb]\s/, '').split(" "));
-        let targetValLength = targetVal.length;
+        let values = this.getTargetValues();
         let buttons = _self.widget.find(".fa-iconpicker-pager .fa-iconpicker-page button");
         let searchAttr = (_self.config['insert-value'] == "svg" ? 'svg-hash' : _self.config['insert-value']);
+        let promises = [];
 
-        targetVal.forEach(function(iconValue, idx) {
-            iconValue = $.trim(iconValue);
-
-            if(iconValue == "") {
-                targetValLength--;
-                return;
-            }
-
+        values.forEach(function(iconValue) {
             if(_self.config['insert-value'] == "svg") {
-                iconValue += '</svg>';
+                promises.push(_self.sha1(iconValue).then(function (sha1Value) {
+                    let button = buttons.filter('[data-svg-hash="' + sha1Value + '"]');
 
-                _self.sha1(iconValue).then(function (sha1Value) {
-                    if (buttons.filter('[data-' + searchAttr + '="' + sha1Value + '"]').length) {
-                        _self.activeIcons[buttons.filter('[data-' + searchAttr + '="' + sha1Value + '"]').attr("data-name")] = iconValue;
+                    if (button.length) {
+                        _self.activeIcons[button.first().attr("data-name")] = iconValue;
                     }
-
-                    // add +2 here because single item always breaks in 2 (so there is always +1 comapred to normale values)
-                    if(idx == targetValLength - 2) {
-                        callback();
-                    }
-                });
+                }));
             } else {
-                iconValue = (_self.config['insert-value'] == 'name' ? iconValue.replace(/^fa-/, '') : iconValue);
+                let buttonValue = (_self.config['insert-value'] == 'name' ? iconValue.replace(/^fa-/, '') : iconValue);
+                let button = buttons.filter(function() {
+                    return $(this).attr('data-' + searchAttr) == buttonValue;
+                });
 
-                if (buttons.filter('[data-' + searchAttr + '="' + iconValue + '"]').length) {
-                    _self.activeIcons[buttons.filter('[data-' + searchAttr + '="' + iconValue + '"]').attr("data-name")] = (_self.config['insert-value'] == 'name' ? 'fa-' : '') + iconValue;
-                }
-
-                if(idx == targetValLength - 1) {
-                    callback();
+                if (button.length) {
+                    _self.activeIcons[button.first().attr("data-name")] = iconValue;
                 }
             }
         });
 
-        if($.trim(targetVal) == "") {
-            callback();
-        }
+        Promise.all(promises).then(() => callback());
     }
 
     async sha1(value) {
@@ -848,57 +968,47 @@ class FAPicker {
         const digest = await crypto.subtle.digest('SHA-1', buffer);
 
         // Convert digest to hex string
-        return await Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('');
+        return Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('');
     }
 
     /**
      * get unsynced icons (icons inserted in target input but button not (yet) visible)
      */
     async getUnsyncedIcons() {
-        const _self = this;
-
+        let active = Object.values(this.activeIcons);
+        let activeNames = Object.keys(this.activeIcons);
         let result = [];
-        let value = $.trim(_self.target.val());
-        let targetVal = (_self.config['insert-value'] == "svg" ? value.split("</svg>") : value.replace(/^fa[tlrsdb]\s/, '').split(" "));
-        let buttons = _self.widget.find(".fa-iconpicker-pager .fa-iconpicker-page button");
-        let searchAttr = (_self.config['insert-value'] == "svg" ? 'svg-hash' : _self.config['insert-value']);
 
-        return await new Promise(resolve => {
-            if(value == "") {
-                resolve(result);
+        for(const iconValue of this.getTargetValues()) {
+            if(active.indexOf(iconValue) !== -1) {
+                continue;
             }
 
-            targetVal.forEach(function(iconValue, idx) {
-                iconValue = $.trim(iconValue);
+            // name values without matching active icon (not loaded yet)
+            if(this.config['insert-value'] == 'name' && activeNames.indexOf(iconValue.replace(/^fa-/, '')) !== -1) {
+                continue;
+            }
 
-                if(iconValue == "") {
-                    return;
-                }
+            result.push(iconValue);
+        }
 
-                if(_self.config['insert-value'] == "svg") {
-                    iconValue += '</svg>';
+        return result;
+    }
 
-                    _self.sha1(iconValue).then(function (sha1Value) {
-                        if (!buttons.filter('[data-' + searchAttr + '="' + sha1Value + '"]').length) {
-                            result.push(iconValue);
-                        }
+    /**
+     * mark active buttons in pager, latest used and details
+     */
+    markActiveButtons() {
+        const _self = this;
+        let insertValue = this.config['insert-value'];
+        let all = this.widget.find(".fa-iconpicker-pager button, .fa-iconpicker-latest-wrapper button").add($(this.details).find("button"));
 
-                        if(idx == targetVal.length - 2) {
-                            resolve(result);
-                        }
-                    });
-                } else {
-                    let buttonValue = (_self.config['insert-value'] == 'name' ? iconValue.replace(/^fa-/, '') : iconValue);
+        all.removeClass("active");
 
-                    if(!buttons.filter('[data-'+ searchAttr +'="'+ buttonValue +'"]').length) {
-                        result.push(iconValue);
-                    }
-
-                    if(idx == targetVal.length - 1) {
-                        resolve(result);
-                    }
-                }
-            });
+        Object.keys(this.activeIcons).forEach((name) => {
+            all.filter(function() {
+                return $(this).attr("data-name") == name;
+            }).addClass("active");
         });
     }
 
@@ -911,45 +1021,24 @@ class FAPicker {
         let insertValue = this.config['insert-value'];
         let delimiter = (insertValue == 'svg' ? '' : ' ');
 
-        if(Object.keys(this.activeIcons).length > 0) {
-            let iconData = [];
+        this.getUnsyncedIcons().then(function(unsynced) {
+            // single mode: selected icon replaces everything
+            if(!_self.config.multiple) {
+                unsynced = [];
+            }
 
-            // find unsynced icons
-            this.getUnsyncedIcons().then(function(unsynced) {
-                for(let i in _self.activeIcons) {
-                    iconData.push(_self.activeIcons[i]);
+            let values = Object.values(_self.activeIcons).concat(unsynced);
+            let value = $.trim(values.join(delimiter));
 
-                    // prevent duplicates
-                    for(let k in unsynced) {
-                        if(unsynced[k] == _self.activeIcons[i]) {
-                            delete unsynced[k];
-                        }
-                    }
+            // add style classes
+            if(value != "" && _self.config['add-style'] && insertValue == 'name') {
+                value = _self.getPreviewClasses() + " " + value;
+            }
 
-                    if(insertValue == 'svg') {
-                        let iconValue = _self.activeIcons[i];
-
-                        _self.sha1(iconValue).then(function (sha1Value) {
-                            _self.widget.find(".fa-iconpicker-pager .fa-iconpicker-page button[data-svg-hash='" + sha1Value + "']").addClass("active");
-                            $(_self.details).find("button[data-svg-hash='" + sha1Value + "']").addClass("active");
-                        });
-                    } else {
-                        _self.widget.find(".fa-iconpicker-pager .fa-iconpicker-page button[data-"+ insertValue +"='" + i + "']").addClass("active");
-                        $(_self.details).find("button[data-"+ insertValue +"='" + i + "']").addClass("active");
-                    }
-                }
-
-                _self.target.val($.trim(iconData.join(delimiter) + (unsynced.length ? " " + unsynced.join(delimiter) : "")));
-                callback();
-
-                // add weight
-                if(_self.config['add-weight'] && insertValue == 'name') {
-                    _self.target.val('fa' + _self.config['preview-weight'].toLowerCase() +" "+ _self.target.val());
-                }
-            });
-        } else {
+            _self.target.val(value).trigger("change");
+            _self.markActiveButtons();
             callback();
-        }
+        });
     }
 
     /**
@@ -958,58 +1047,57 @@ class FAPicker {
     showIconDetails(button) {
         const _self = this;
 
-        // remove all details from elsewhere
-        $(_self.details).remove();
-
-        if(this.iconTooltipTimeout != null) {
-            clearTimeout(this.iconTooltipTimeout);
-            this.iconTooltipTimeout = null;
-        }
+        this.clearDetails();
 
         this.iconTooltipTimeout = setTimeout(function(){
-            let cloneButton = button.clone(true, true);
-            let isBrand = button.children("i").hasClass("fab");
+            let cloneButton = button.clone(false, false);
+            let name = button.attr("data-name");
+            let iconStyles = (button.attr("data-styles") || "").split(",").filter((s) => s != "");
+            let styles = _self.styles.filter((s) => iconStyles.indexOf(s.key) !== -1);
 
             _self.details = $(
-                '<div class="fa-iconpicker-icon-details">' +
+                '<div class="fa-iconpicker-icon-details '+ FAPicker.escape(FAPickerPackage.scopeClass || 'rex-fa-scope') +'">' +
                     '<div class="fa-iconpicker-icon-details-inner">' +
                         '<div class="fa-iconpicker-icon-details-name"><label>'+
-                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_name'] +'</label><span>'+ button.attr("data-name") +'</span></div>' +
+                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_name'] +'</label><span>'+ FAPicker.escape(name) +'</span></div>' +
                         '<div class="fa-iconpicker-icon-details-search-code"><label>'+
-                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_code'] +'</label><span>'+ button.attr("data-code") +'</span></div>' +
+                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_code'] +'</label><span>'+ FAPicker.escape(button.attr("data-code")) +'</span></div>' +
                         '<div class="fa-iconpicker-icon-details-search-label"><label>'+
-                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_label'] +'</label><span>'+ button.attr("data-label") +'</span></div>' +
+                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_label'] +'</label><span>'+ FAPicker.escape(button.attr("data-label")) +'</span></div>' +
                         '<div class="fa-iconpicker-icon-details-search-terms '+ (button.attr("data-search-terms") == "" ? 'hidden' : '') +'"><label>'+
-                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_searchterms'] +'</label><span>'+ button.attr("data-search-terms") +'</span></div>' +
-                        '<div class="fa-iconpicker-icon-details-weights '+ (isBrand ? 'hidden' : '') +'"><label>'+
+                            FAPickerAddonI18N['fa_iconpicker_widget_icon_details_searchterms'] +'</label><span>'+ FAPicker.escape(button.attr("data-search-terms")) +'</span></div>' +
+                        '<div class="fa-iconpicker-icon-details-weights '+ (styles.length < 2 ? 'hidden' : '') +'"><label>'+
                             FAPickerAddonI18N['fa_iconpicker_widget_icon_details_weights'] +'</label><span></span></div>' +
                     '</div>' +
                 '</div>');
-            //  data-toggle="tooltip" data-placement="right" title="'+ FAPickerAddonI18N['fa_iconpicker_widget_move_tooltip'] +'"
 
             _self.details.appendTo($("body"));
 
-            // add weights
-            let weights = button.attr("data-weights").split(",");
-
-            for(let i=0 ; i<weights.length ; i++) {
-                $('<i class="fa'+ weights[i].toLowerCase() +' fa-'+ button.attr("data-name") +'" data-toggle="tooltip" data-placement="bottom" title="'+
-                    FAPickerAddonI18N['fa_iconpicker_widget_weight_tooltip_' + weights[i]] +'"></i>')
-                .appendTo(_self.details.find(".fa-iconpicker-icon-details-weights"));
-            }
+            // show icon in all available (and allowed) styles, click switches preview style
+            styles.forEach((style) => {
+                $('<i class="'+ FAPicker.escape(style.classes) +' fa-'+ FAPicker.escape(name) +'" data-toggle="tooltip" data-placement="bottom" title="'+
+                    FAPicker.escape(style.familyLabel + ' ' + style.styleLabel) +'"></i>')
+                    .toggleClass("active", style.family == _self.config['preview-family'] && style.style == _self.config['preview-style'])
+                    .appendTo(_self.details.find(".fa-iconpicker-icon-details-weights span"))
+                    .click(function() {
+                        _self.setPreviewStyle(style.family, style.style);
+                        _self.clearDetails();
+                    });
+            });
 
             _self.details.find('[data-toggle="tooltip"]').tooltip(_self.tooltipSettings);
 
+            _self.bindIconButtons(cloneButton.removeClass("initialized"));
             cloneButton.unbind("mouseenter mouseleave");
-            cloneButton.children("i").removeClass("fa fat fal far fas fab").addClass("fa"+ _self.config['preview-weight'].toLowerCase());
             cloneButton.appendTo(_self.details);
 
             _self.details.css("left", button.offset().left - 11 + "px");
-            _self.details.css("top", (button.offset().top + button.outerHeight() + 2) + "px"); //  + $("html").scrollTop()
-            _self.details.mouseleave(function(e){
+            _self.details.css("top", (button.offset().top + button.outerHeight() + 2) + "px");
+            _self.details.mouseleave(function(){
                 $(this).remove();
-                this.iconTooltipTimeout = null;
             });
+
+            _self.markActiveButtons();
 
             _self.details.animate({
                 opacity: 1
@@ -1020,109 +1108,70 @@ class FAPicker {
 
     /**
      * update latest used cookie & picker section
-     * @param addedIcon latest added icon
+     * @param addedButton latest added icon button
      */
-    updateLatestUsed(addedIcon = null) {
+    updateLatestUsed(addedButton = null) {
         const _self = this;
 
-        let cookies = $.cookie(this.latestUsedCookieName);
-        let icons = (cookies == undefined ? [] : JSON.parse(cookies));
+        if(this.config['hide-latest-used']) {
+            return;
+        }
+
+        let icons = [];
+
+        try {
+            let cookie = $.cookie(this.latestUsedCookieName);
+            icons = (cookie == undefined ? [] : JSON.parse(cookie));
+        } catch (e) {
+            icons = [];
+        }
+
         let latestUsed = this.widget.find(".fa-iconpicker-latest-wrapper");
-        let previewWeight = this.config['preview-weight'];
-        let activeIcons = this.activeIcons;
+        let limit = parseInt(this.config['latest-used-max']) || 10;
 
         latestUsed.html("");
 
-        // no button > stop
-        if(addedIcon != null) {
-            let refButton = this.widget.find(".fa-iconpicker-pager .fa-iconpicker-page button[data-name='" + addedIcon + "']");
+        if(addedButton != null && addedButton.length) {
+            let newIcon = {};
 
-            // check for duplicates > remove older entries
-            icons.forEach(function(value, key) {
-                if(value['data-id'] == refButton.attr("data-id")) {
-                    icons.splice(key, 1);
-                }
+            ['id','name','code','label','svg-hash','search-terms','styles','classes'].forEach(value => {
+                newIcon['data-'+ value] = addedButton.attr("data-"+ value);
             });
 
-            // check stack limit
-            if(icons.length == this.latestUsedLimit) {
+            // remove duplicates
+            icons = icons.filter((value) => value['data-name'] != newIcon['data-name']);
+            icons.push(newIcon);
+
+            while(icons.length > limit) {
                 icons.shift();
             }
 
-            let newIcon = {
-                'weight' : previewWeight.toLowerCase()
-            };
-
-            ['id','name','code','label','svg-hash','search-terms','weights'].forEach(value => {
-                newIcon['data-'+ value] = refButton.attr("data-"+ value);
-            });
-
-            icons.push(newIcon);
+            $.cookie(this.latestUsedCookieName, JSON.stringify(icons), { expires: 999, path: '/' });
         }
 
-        // save
-        $.cookie(
-            this.latestUsedCookieName,
-            JSON.stringify(icons),
-            { expires: 999, path: '/redaxo' }
-        );
-
-        icons = icons.reverse();
-
-        // update latest used section
-        icons.forEach(function(value, key) {
-            let latestUsedButton = $('<button ' +
-                'data-id="'+ value['data-id'] +'" ' +
-                'data-name="'+ value['data-name'] +'" ' +
-                'data-code="'+ value['data-code'] +'" ' +
-                'data-label="'+ value['data-label'] +'" ' +
-                'data-svg-hash="'+ value['data-svg-hash'] +'" ' +
-                'data-search-terms="'+ value['data-search-terms'] +'" ' +
-                'data-weights="'+ value['data-weights'] +'">' +
-                    '<i class="fa'+ value['weight'] +' fa-'+ value['data-name'] +'"></i>' +
+        // only icons, which exist in package (styles were loaded with package data)
+        icons.slice().reverse().forEach(function(value) {
+            let button = $('<button type="button" ' +
+                'data-id="'+ FAPicker.escape(value['data-id']) +'" ' +
+                'data-name="'+ FAPicker.escape(value['data-name']) +'" ' +
+                'data-code="'+ FAPicker.escape(value['data-code']) +'" ' +
+                'data-label="'+ FAPicker.escape(value['data-label']) +'" ' +
+                'data-svg-hash="'+ FAPicker.escape(value['data-svg-hash']) +'" ' +
+                'data-search-terms="'+ FAPicker.escape(value['data-search-terms']) +'" ' +
+                'data-styles="'+ FAPicker.escape(value['data-styles']) +'" ' +
+                'data-classes="'+ FAPicker.escape(value['data-classes']) +'">' +
+                    '<i class="'+ FAPicker.escape(value['data-classes']) +' fa-'+ FAPicker.escape(value['data-name']) +'"></i>' +
                 '</button>')
-            .appendTo(latestUsed)
-            .addClass(activeIcons[value['data-name']] != undefined ? 'active' : '')
-            .click(function(e){
-                e.stopPropagation();
+                .appendTo(latestUsed);
 
-                let ret = true;
-
-                // before select event
-                if(_self.config.onbeforeselect) {
-                    if (typeof (_self.config.onbeforeselect) == "function") {
-                        ret = _self.config.onbeforeselect(this, _self.target[0]);
-                    } else if (typeof (_self.config.onbeforeselect) == "string") {
-                        ret = window[_self.config.onbeforeselect](this, _self.target[0]);
-                    }
-                }
-
-                if(ret === false) {
-                    return;
-                }
-
-                _self.selectIcon($(this));
-            });
-
-            // bind details
-            if(_self.config['details-on-hover']) {
-                latestUsedButton.mouseenter(function(e) {
-                    _self.showIconDetails($(this));
-                });
-
-                latestUsedButton.mouseleave(function(e){
-                    if(_self.iconTooltipTimeout != null) {
-                        clearTimeout(_self.iconTooltipTimeout);
-                        _self.iconTooltipTimeout = null;
-                    }
-                });
-            }
+            _self.bindIconButtons(button);
         });
+
+        this.markActiveButtons();
     }
 
     /**
      * get target input or textarea
-     * @return {null}
      */
     get getTarget() {
         return this.target;
@@ -1132,102 +1181,16 @@ class FAPicker {
 /**
  * on load (including pjax)
  */
-$(document).on('rex:ready', function (e, container) {
+$(document).on('rex:ready', function () {
     // init picker
-    $(".rex-fa-iconpicker").each(function(idx) {
+    $(".rex-fa-iconpicker").each(function() {
         if(!$(this).is("input[type=text]") && !$(this).is("textarea")) {
             return;
         }
 
         new FAPicker(this);
     });
-
-    // (re)init dropzone
-    if($("#rex-page-fa-iconpicker-packages #fa-picker-upload").length > 0) {
-        var element = $("#fa-picker-upload")[0];
-
-        if (!element.dropzone) {
-            new Dropzone("#fa-picker-upload");
-        }
-    }
-
-    // init bootstrap tooltips in packages overview
-    $('#rex-page-fa-iconpicker-packages .rex-page-main [data-toggle="tooltip"]').tooltip({
-        html: true
-    })
-
-    // delete button confirm in packages overview
-    $("#rex-page-fa-iconpicker-packages .rex-page-main .rex-fa-packages-wrapper button[name='delete']").click(function(e){
-        return confirm(FAPickerAddonI18N["fa_iconpicker_action_delete_confirm"]);
-    });
 });
-
-/**
- * drop zone config
- */
-Dropzone.options.faPickerUpload = {
-    timeout: 120000,
-    maxFiles: 5,
-    maxFilesize: 100,
-    acceptedFiles: ".zip",
-    // previewsContainer: "#previews",
-    clickable: true,
-    createImageThumbnails: false,
-    autoProcessQueue: false,
-    addRemoveLinks: true,
-
-    // translations
-    dictDefaultMessage: FAPickerAddonI18N["fa_iconpicker_dropzone_dictDefaultMessage"],
-    dictFallbackMessage: FAPickerAddonI18N["fa_iconpicker_dropzone_dictFallbackMessage"], // Default: Your browser does not support drag'n'drop file uploads.
-    dictFileTooBig: FAPickerAddonI18N["fa_iconpicker_dropzone_dictFileTooBig"], // Default: File is too big ({{filesize}}MiB). Max filesize: {{maxFilesize}}MiB.
-    dictInvalidFileType: FAPickerAddonI18N["fa_iconpicker_dropzone_dictInvalidFileType"], // Default: You can't upload files of this type.
-    dictResponseError: FAPickerAddonI18N["fa_iconpicker_dropzone_dictResponseError"], // Default: Server responded with {{statusCode}} code.
-    dictCancelUpload: FAPickerAddonI18N["fa_iconpicker_dropzone_dictCancelUpload"], // Default: Cancel upload
-    dictUploadCanceled: FAPickerAddonI18N["fa_iconpicker_dropzone_dictUploadCanceled"], // Default: Upload canceled.
-    dictCancelUploadConfirmation: FAPickerAddonI18N["fa_iconpicker_dropzone_dictCancelUploadConfirmation"], // Default: Are you sure you want to cancel this upload?
-    dictRemoveFile: FAPickerAddonI18N["fa_iconpicker_dropzone_dictRemoveFile"], // Default: Remove file
-    dictRemoveFileConfirmation: null, // Default: null
-    dictMaxFilesExceeded: FAPickerAddonI18N["fa_iconpicker_dropzone_dictMaxFilesExceeded"], // Default: You can not upload any more files.
-    dictFileSizeUnits: {tb: "TB", gb: "GB", mb: "MB", kb: "KB", b: "b"},
-
-    // events
-    init: function() {
-        let dropzone = $("#fa-picker-upload")[0].dropzone;
-
-        $(".dropzone-actions").removeClass("hidden");
-
-        $(".dropzone-actions").find("button#rex-fa5-start-upload").click(function(){
-            dropzone.processQueue();
-        });
-
-        $(".dropzone-actions").find("button#rex-fa5-clear-queue").click(function(){
-            dropzone.removeAllFiles(true);
-        });
-    },
-
-    error: function(file, response) {
-        if($.type(response) === "string") {
-            var message = response; //dropzone sends it's own error messages in string
-        } else {
-            var message = response.message;
-        }
-
-        file.previewElement.classList.add("dz-error");
-        _ref = file.previewElement.querySelectorAll("[data-dz-errormessage]");
-        _results = [];
-
-        for (_i = 0, _len = _ref.length; _i < _len; _i++) {
-            node = _ref[_i];
-            _results.push(node.textContent = message);
-        }
-
-        return _results;
-    },
-
-    completemultiple: function(files) {
-        console.log(files);
-    }
-};
 
 /*!
  * jQuery Cookie Plugin v1.3.1

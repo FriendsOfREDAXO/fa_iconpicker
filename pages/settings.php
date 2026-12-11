@@ -5,6 +5,7 @@ $addon = rex_addon::get(rex_fa_package::PACKAGE);
 $form = rex_config_form::factory(rex_fa_package::PACKAGE);
 
 $currentConfig = $addon->getConfig();
+$activePackage = rex_fa_iconpicker::getActivePackage();
 
 require(rex_path::addon($this->getName())."lib/rex.fa.settings.php");
 
@@ -33,7 +34,7 @@ foreach($faIconPickerSettings as $key => $setting) {
         case 'boolean':
             $attr = [];
 
-            if($currentConfig["widget-".$key]) {
+            if($currentConfig["widget-".$key] ?? $setting) {
                 $attr = ['checked' => true];
             }
 
@@ -55,12 +56,21 @@ foreach($faIconPickerSettings as $key => $setting) {
                     }
                     break;
 
-                case 'preview-weight':
+                case 'preview-family':
                     $field = $form->addSelectField("widget-".$key);
                     $select = $field->getSelect();
 
-                    foreach (['T' => 'Thin', 'L' => 'Light', 'R' => 'Regular', 'S' => 'Solid', 'D' => 'Duotone', 'B' => 'Brand'] as $val => $label) {
-                        $select->addOption($label, $val);
+                    foreach (array_unique(array_merge(rex_fa_iconpicker::FAMILY_ORDER, !is_null($activePackage) ? $activePackage->getFamilies() : [])) as $family) {
+                        $select->addOption(rex_fa_iconpicker::getFamilyLabel($family), $family);
+                    }
+                    break;
+
+                case 'preview-style':
+                    $field = $form->addSelectField("widget-".$key);
+                    $select = $field->getSelect();
+
+                    foreach (array_unique(array_merge(rex_fa_iconpicker::STYLE_ORDER, !is_null($activePackage) ? array_column($activePackage->getStyles(), 'style') : [])) as $style) {
+                        $select->addOption(rex_fa_iconpicker::getStyleLabel($style), $style);
                     }
                     break;
 
@@ -93,6 +103,12 @@ foreach($faIconPickerSettings as $key => $setting) {
     $field->setLabel($addon->i18n('fa_iconpicker_config_'.$key));
     $counter++;
 }
+
+// backend integration
+$attr = ($currentConfig['backend-global-css'] ?? false) ? ['checked' => true] : [];
+$field = $form->addInputField("checkbox", "backend-global-css", 1, $attr);
+$field->setLabel($addon->i18n('fa_iconpicker_config_backend-global-css'));
+$field->setNotice($addon->i18n('fa_iconpicker_config_backend-global-css_notice', rex_fa_css::SCOPE_CLASS));
 
 // close cols and rows
 $form->addRawField('</div></div>');

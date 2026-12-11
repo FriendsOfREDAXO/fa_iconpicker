@@ -18,6 +18,7 @@
     --fa-iconpicker-package-subset-background-color: #4b9ad9;
     --fa-iconpicker-package-version-v5: #82c411;
     --fa-iconpicker-package-version-v6: #1e37e1;
+    --fa-iconpicker-package-version-v7: #146ebe;
 
     --fa-iconpicker-button-font-size: calc(var(--fa-iconpicker-button-size) - 15px);
     --fa-iconpicker-button-color: #333333;
@@ -113,6 +114,76 @@
 
 #rex-page-fa-iconpicker-packages .rex-fa-packages-wrapper .version.v-6 {
     background-color: var(--fa-iconpicker-package-version-v6);
+}
+
+#rex-page-fa-iconpicker-packages .rex-fa-packages-wrapper .version.v-7 {
+    background-color: var(--fa-iconpicker-package-version-v7);
+}
+
+#rex-page-fa-iconpicker-packages .rex-fa-packages-wrapper td.weights .family {
+    display: inline-block;
+    margin: 0px 12px 2px 0px;
+}
+
+#rex-page-fa-iconpicker-packages .rex-fa-packages-wrapper td.actions,
+#rex-page-fa-iconpicker-packages .rex-fa-packages-wrapper th.actions {
+    white-space: nowrap;
+    width: 1%;
+}
+
+#rex-page-fa-iconpicker-packages .rex-fa-packages-wrapper td.actions form {
+    display: inline-block;
+}
+
+/**
+ * import status
+ */
+#rex-page-fa-iconpicker-packages .fa-picker-import-status {
+    margin-top: 20px;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job {
+    margin-bottom: 15px;
+    padding: 10px 15px;
+    background-color: #F3F3F3;
+    border: 1px solid #F3F3F3;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job.success {
+    background-color: #eefff2;
+    border-color: #01a01e;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job.error {
+    background-color: #f6e6e6;
+    border-color: #b30000;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job .progress {
+    margin: 8px 0px 5px 0px;
+    height: 16px;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job .progress-bar {
+    line-height: 16px;
+    font-size: 11px;
+    min-width: 2em;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job-step {
+    font-size: 13px;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-import-job-log {
+    margin: 5px 0px 0px 0px;
+    padding-left: 18px;
+    font-size: 12px;
+    color: #666;
+}
+
+#rex-page-fa-iconpicker-packages .fa-picker-upload-limits {
+    margin-top: 15px;
+    font-size: 12px;
 }
 
 /**
@@ -229,10 +300,15 @@
 #rex-page-fa-iconpicker-packages form.dropzone .dz-progress {
     position: static;
     margin: 8px 0px 0px 0px;
+    border: 0;
     border-radius: 0px;
     width: 100%;
     background-color: #FFF;
     height: 8px;
+}
+
+#rex-page-fa-iconpicker-packages form.dropzone .dz-progress .dz-upload {
+    border-radius: 0px;
 }
 
 #rex-page-fa-iconpicker-packages form.dropzone .dz-progress .dz-upload {
@@ -353,7 +429,7 @@
 .fa-iconpicker-widget .fa-iconpicker-close,
 .fa-iconpicker-widget .fa-iconpicker-move,
 .fa-iconpicker-widget .fa-iconpicker-clear,
-.fa-iconpicker-widget .fa-iconpicker-weights {
+.fa-iconpicker-widget .fa-iconpicker-styles {
     position: absolute;
     right: calc(100% - 1px);
     z-index: 1;
@@ -369,13 +445,13 @@
     box-shadow: var(--fa-iconpicker-default-boxshadow);
 }
 
-.fa-iconpicker-widget .fa-iconpicker-weights button {
+.fa-iconpicker-widget .fa-iconpicker-styles button {
     font-size: calc(var(--fa-iconpicker-default-font-size) - 2px);
     width: calc(var(--fa-iconpicker-button-size) - 4px);
     height: calc(var(--fa-iconpicker-button-size) - 4px);
 }
 
-.fa-iconpicker-widget .fa-iconpicker-weights button.active {
+.fa-iconpicker-widget .fa-iconpicker-styles button.active {
     font-weight: bold;
 }
 
@@ -445,6 +521,18 @@
     outline: none;
     transition: var(--fa-iconpicker-default-transition);
     width: 100%;
+}
+
+.fa-iconpicker-widget .fa-iconpicker-family select {
+    width: 100%;
+    height: calc(var(--fa-iconpicker-button-size) - 4px);
+    border: 1px solid var(--fa-iconpicker-button-border-color);
+    background-color: var(--fa-iconpicker-button-background-color);
+    border-radius: var(--fa-iconpicker-button-border-radius);
+    font-size: calc(var(--fa-iconpicker-default-font-size) - 2px);
+    color: var(--fa-iconpicker-search-active-color);
+    padding: 0px 6px;
+    outline: none;
 }
 
 .fa-iconpicker-widget .fa-iconpicker-search input:focus,
@@ -603,48 +691,6 @@
     position: relative;
 }
 
-.fa-iconpicker-widget.weight-T .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i:before { font-weight: 100 !important; }
-.fa-iconpicker-widget.weight-L .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i:before { font-weight: 300 !important; }
-.fa-iconpicker-widget.weight-R .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i:before { font-weight: normal !important; }
-.fa-iconpicker-widget.weight-S .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i:before { font-weight: bold !important; }
-
-.fa-iconpicker-widget.weight-T .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i {
-    font-family: 'Font Awesome 6 Pro','Font Awesome 5 Pro','Font Awesome 6 Free','Font Awesome 5 Free','FontAwesome';
-    font-weight: 100;
-}
-
-.fa-iconpicker-widget.weight-L .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i {
-    font-family: 'Font Awesome 6 Pro','Font Awesome 5 Pro','Font Awesome 6 Free','Font Awesome 5 Free','FontAwesome';
-    font-weight: 300;
-}
-
-.fa-iconpicker-widget.weight-R .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i {
-    font-family: 'Font Awesome 6 Pro','Font Awesome 5 Pro','Font Awesome 6 Free','Font Awesome 5 Free','FontAwesome';
-    font-weight: 500;
-}
-
-.fa-iconpicker-widget.weight-S .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i {
-    font-family: 'Font Awesome 6 Pro','Font Awesome 5 Pro','Font Awesome 6 Free','Font Awesome 5 Free','FontAwesome';
-    font-weight: 900;
-}
-
-.fa-iconpicker-widget.weight-D .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i {
-    font-family: 'Font Awesome Duotone','Font Awesome 6 Duotone','Font Awesome 5 Duotone';
-    font-weight: 900;
-}
-
-.fa-iconpicker-widget.weight-B .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i {
-    font-family: 'Font Awesome 6 Brands','Font Awesome 5 Brands','FontAwesome';
-}
-
-.fa-iconpicker-widget.weight-B .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i:before {
-    position: static;
-}
-
-.fa-iconpicker-widget.weight-B .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button i:after {
-    display: none;
-}
-
 .fa-iconpicker-widget .fa-iconpicker-icons .fa-iconpicker-icons-wrapper button.loading:after,
 .fa-iconpicker-icon-details > button.loading:after {
     top: calc(50% - (var(--fa-iconpicker-button-size) / 2)) !important;
@@ -723,6 +769,7 @@
 
 .fa-iconpicker-icon-details {
     position: absolute;
+    max-width: 260px !important;
     z-index: 10;
     left: 10px;
     top: 10px;
@@ -817,8 +864,14 @@
     cursor: default;
 }
 
-.fa-iconpicker-icon-details .fa-iconpicker-icon-details-inner > .fa-iconpicker-icon-details-weights i:not(:last-child) {
-    margin-right: var(--fa-iconpicker-button-gap);
+.fa-iconpicker-icon-details .fa-iconpicker-icon-details-inner > .fa-iconpicker-icon-details-weights i {
+    cursor: pointer;
+    margin: 0px var(--fa-iconpicker-button-gap) var(--fa-iconpicker-button-gap) 0px;
+}
+
+.fa-iconpicker-icon-details .fa-iconpicker-icon-details-inner > .fa-iconpicker-icon-details-weights i.active {
+    border-color: var(--fa-iconpicker-button-active-border-color);
+    background-color: var(--fa-iconpicker-button-active-background-color);
 }
 
 .fa-iconpicker-icon-details > button {
@@ -841,4 +894,59 @@
 
 #rex-page-fa-iconpicker-packages.rex-theme-dark form.dropzone button.dz-button {
     color: #000;
+}
+
+
+/* test page */
+
+.fa-iconpicker-test-case {
+    padding-bottom: 20px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid rgba(0, 0, 0, .1);
+}
+
+.fa-iconpicker-test-case:last-child {
+    border-bottom: 0;
+}
+
+.fa-iconpicker-test-row {
+    display: flex;
+    gap: 15px;
+    align-items: flex-start;
+}
+
+.fa-iconpicker-test-field {
+    flex: 1 1 auto;
+    max-width: 600px;
+}
+
+.fa-iconpicker-test-preview {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 34px;
+    max-width: 300px;
+    font-size: 24px;
+    line-height: 34px;
+}
+
+.fa-iconpicker-test-preview svg {
+    width: 32px;
+    height: 32px;
+    fill: currentColor;
+}
+
+.fa-iconpicker-test-code,
+.fa-iconpicker-test-log {
+    margin: 8px 0 0;
+    max-width: 600px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.fa-iconpicker-test-log {
+    max-height: 120px;
+    overflow: auto;
 }
