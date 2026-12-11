@@ -26,7 +26,7 @@ Version 2.0.0 - 11.12.2026
 * Sicherheit: CSRF-Schutz für Paket-Aktionen und Upload, Whitelist für Sortierung, Escaping im Picker, Media-Manager-Effekte liefern nur CSS-/Font-Dateien
 * **Neue Seite „Test“**: typische Picker-Konfigurationen zum Ausprobieren, inkl. SVG-Einfügen in eine Textarea mit Vorschau
 * Fix: Checkboxen in den Einstellungen wurden nicht bzw. falsch gespeichert (#17)
-* Fix: Picker in dynamisch hinzugefügten Feldern (MForm-Repeater, mblock ...) – automatische Initialisierung, Wert wird per nativem `input`-/`change`-Event gemeldet (Alpine.js `x-model`) (#13)
+* Fix: Picker in dynamisch hinzugefügten Feldern (MForm-Repeater, mblock ...) – automatische Initialisierung, Wert wird per nativem `input`-/`change`-Event gemeldet (Alpine.js `x-model`); Widget liegt über Block-Editor-Leisten und Modals (#13)
 * Fix: Upload von Font Awesome Kits (nur ausgewählte Stile, ohne `all.css`/Unterordner) wird als Subset importiert (#14)
 * Neuinstallation überschreibt keine bestehenden Einstellungen mehr
 * entfernt: der Versuch einer getrennten Paketauswahl für Frontend/Backend (unveröffentlicht) – das Backend nutzt immer das aktive Paket gescopt

@@ -332,7 +332,8 @@
 
 .fa-iconpicker-widget {
     position: fixed;
-    z-index: 10;
+    /* above sticky/fixed backend elements and bootstrap modals (1050), below tooltips (1070) */
+    z-index: 1060;
     top: -999px;
     left:-999px;
     border-bottom-left-radius: var(--fa-iconpicker-border-radius);
@@ -770,7 +771,7 @@
 .fa-iconpicker-icon-details {
     position: absolute;
     max-width: 260px !important;
-    z-index: 10;
+    z-index: 1061;
     left: 10px;
     top: 10px;
     opacity: 0;
