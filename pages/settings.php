@@ -32,13 +32,10 @@ foreach($faIconPickerSettings as $key => $setting) {
             break;
 
         case 'boolean':
-            $attr = [];
-
-            if($currentConfig["widget-".$key] ?? $setting) {
-                $attr = ['checked' => true];
-            }
-
-            $field = $form->addInputField("checkbox", "widget-".$key, 1, $attr);
+            // native checkbox field: checked state is evaluated from the saved value (also directly after saving),
+            // unchecked boxes are saved as empty value (stored values: "|1|" or "", see boot.php casting to bool)
+            $field = $form->addCheckboxField("widget-".$key);
+            $field->addOption('', 1);
             break;
 
         case 'integer':
@@ -105,8 +102,8 @@ foreach($faIconPickerSettings as $key => $setting) {
 }
 
 // backend integration
-$attr = ($currentConfig['backend-global-css'] ?? false) ? ['checked' => true] : [];
-$field = $form->addInputField("checkbox", "backend-global-css", 1, $attr);
+$field = $form->addCheckboxField("backend-global-css");
+$field->addOption('', 1);
 $field->setLabel($addon->i18n('fa_iconpicker_config_backend-global-css'));
 $field->setNotice($addon->i18n('fa_iconpicker_config_backend-global-css_notice', rex_fa_css::SCOPE_CLASS));
 

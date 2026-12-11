@@ -176,3 +176,6 @@ fa_iconpicker_test_events_title = Event-Handler
 fa_iconpicker_test_events_text = <code>onbeforeselect</code> und <code>onselect</code> verweisen auf globale JS-Funktionen. Die Aufrufe erscheinen im Protokoll darunter. <code>return false</code> in <code>onbeforeselect</code> würde die Auswahl verhindern.
 fa_iconpicker_test_svg_title = SVG-Code in Textarea
 fa_iconpicker_test_svg_text = <code>insert-value="svg"</code> fügt den SVG-Code des Icons in der gewählten Familie und dem gewählten Stil ein, unabhängig vom Font-CSS. Rechts die Vorschau.
+fa_iconpicker_test_dynamic_title = Dynamisch hinzugefügte Felder (Repeater)
+fa_iconpicker_test_dynamic_text = Felder, die nachträglich ins DOM eingefügt werden (z. B. MForm-Repeater, mblock), werden automatisch initialisiert; beim Entfernen wird das Widget aufgeräumt. Der Wert wird zusätzlich per nativem <code>input</code>-/<code>change</code>-Event gemeldet (wichtig für Alpine.js <code>x-model</code>), siehe Protokoll.
+fa_iconpicker_test_dynamic_add = Feld hinzufügen

@@ -176,3 +176,6 @@ fa_iconpicker_test_events_title = Event handlers
 fa_iconpicker_test_events_text = <code>onbeforeselect</code> and <code>onselect</code> refer to global JS functions. Calls are logged below. <code>return false</code> in <code>onbeforeselect</code> would cancel the selection.
 fa_iconpicker_test_svg_title = SVG code in textarea
 fa_iconpicker_test_svg_text = <code>insert-value="svg"</code> inserts the SVG code of the icon in the selected family and style, independent of the font CSS. Preview on the right.
+fa_iconpicker_test_dynamic_title = Dynamically added fields (repeater)
+fa_iconpicker_test_dynamic_text = Fields inserted into the DOM later (e.g. MForm repeater, mblock) are initialized automatically; the widget is cleaned up when the field is removed. The value is also reported via native <code>input</code>/<code>change</code> events (important for Alpine.js <code>x-model</code>), see log.
+fa_iconpicker_test_dynamic_add = Add field

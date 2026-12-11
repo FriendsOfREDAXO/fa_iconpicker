@@ -191,8 +191,10 @@ class rex_fa_importer
 
         try {
             // index entries, detect root folder by location of css/all(.min).css
+            // (kits only contain the selected styles: css/fontawesome(.min).css + style files, no all.css)
             $entries = [];
             $root = null;
+            $kitRoot = null;
 
             for($i = 0; $i < $zip->numFiles; $i++) {
                 $name = (string)$zip->getNameIndex($i);
@@ -206,7 +208,15 @@ class rex_fa_importer
                 if(preg_match('@^(.*?)css/all(?:\.min)?\.css$@', $name, $m) && (is_null($root) || strlen($m[1]) < strlen($root))) {
                     $root = $m[1];
                 }
+
+                if(preg_match('@^(.*?)css/fontawesome(?:\.min)?\.css$@', $name, $m) && (is_null($kitRoot) || strlen($m[1]) < strlen($kitRoot))) {
+                    $kitRoot = $m[1];
+                }
             }
+
+            // no all.css: kit (or custom build), main css is created from fontawesome.css + style files after extraction
+            $hasAllCss = !is_null($root);
+            $root = $root ?? $kitRoot;
 
             if(is_null($root)) {
                 $isDesktop = count(array_filter($entries, static fn($e) => preg_match('@(^|/)otfs/@', $e))) > 0;
@@ -217,10 +227,14 @@ class rex_fa_importer
             }
 
             // detect variant and version from css header
-            $cssHeader = (string)$zip->getFromName($root.'css/all.css');
+            $cssHeader = '';
 
-            if($cssHeader === '') {
-                $cssHeader = (string)$zip->getFromName($root.'css/all.min.css');
+            foreach(['all.css', 'all.min.css', 'fontawesome.css', 'fontawesome.min.css'] as $headerFile) {
+                $cssHeader = (string)$zip->getFromName($root.'css/'.$headerFile);
+
+                if($cssHeader !== '') {
+                    break;
+                }
             }
 
             if(!preg_match("@Font Awesome (?P<variant>Free|Pro)\+? (?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)@i", substr($cssHeader, 0, 1000), $packageData)) {
@@ -236,7 +250,10 @@ class rex_fa_importer
             $hasReadme = $zip->locateName($root.'README.md') !== false;
             $hasOtfs = count(array_filter($entries, static fn($e) => strpos($e, $root.'otfs/') === 0)) > 0;
 
-            if($hasReadme && $hasOtfs) {
+            // subsetter output (README + otfs) or kit (file name "kit-...", or no all.css = only selected styles)
+            $isKit = !$hasAllCss || preg_match('@^kit-@i', $file);
+
+            if(($hasReadme && $hasOtfs) || $isKit) {
                 $metaForHash = $zip->getFromName($root.'metadata/icons.yml');
 
                 if($metaForHash === false) {
@@ -245,6 +262,8 @@ class rex_fa_importer
 
                 if($metaForHash !== false) {
                     $subset = sha1($metaForHash);
+                } elseif($isKit) {
+                    $subset = sha1(implode("\n", $entries));
                 }
             }
 
@@ -289,7 +308,16 @@ class rex_fa_importer
 
             foreach($combos as $key => $combo) {
                 $dir = self::findSvgDir($combo['family'], $combo['style'], $svgDirs);
-                $inCss = self::comboInCss($combo['family'], $combo['style'], $css, $version);
+                // kits: metadata may list all styles of the license, only styles with own css file are part of the kit
+                $inCss = ($hasAllCss ?
+                    self::comboInCss($combo['family'], $combo['style'], $css, $version) :
+                    self::comboHasStyleFile($combo['family'], $combo['style'], $entries, $root)
+                );
+
+                if(!$hasAllCss && !$inCss) {
+                    unset($combos[$key]);
+                    continue;
+                }
 
                 if(is_null($dir) && !$inCss && (int)$version >= 6) {
                     unset($combos[$key]);
@@ -392,6 +420,21 @@ class rex_fa_importer
             }
 
             rex_dir::delete($tmpFolder);
+
+            // kit: create main css from fontawesome(.min).css, style files are appended in finish() (rex_fa_css::processPackage)
+            if(!$hasAllCss) {
+                $cssTarget = $targetFolder.DIRECTORY_SEPARATOR.'css'.DIRECTORY_SEPARATOR;
+
+                foreach(['all.css' => ['fontawesome.css', 'fontawesome.min.css'], 'all.min.css' => ['fontawesome.min.css', 'fontawesome.css']] as $mainFile => $sources) {
+                    foreach($sources as $source) {
+                        if(is_file($cssTarget.$source)) {
+                            rex_file::put($cssTarget.$mainFile, (string)rex_file::get($cssTarget.$source));
+                            break;
+                        }
+                    }
+                }
+            }
+
             $log[] = sprintf(rex_i18n::rawMsg('fa_iconpicker_import_log_extracted'), count($extract));
 
             $zip->close();
@@ -713,6 +756,40 @@ class rex_fa_importer
         }
 
         return null;
+    }
+
+    /**
+     * check if package (kit without all.css) has a css file for family/style combination
+     *
+     * @param string $family
+     * @param string $style
+     * @param array $entries zip entries
+     * @param string $root
+     * @return bool
+     */
+    private static function comboHasStyleFile(string $family, string $style, array $entries, string $root): bool {
+        // file names of style css files: solid.css, brands.css, duotone.css (duotone solid), sharp-light.css, duotone-thin.css ...
+        $names = [];
+
+        if($family == 'brands' || $style == 'brands') {
+            $names[] = 'brands';
+        } elseif($family == 'classic') {
+            $names[] = $style;
+        } else {
+            $names[] = $family.'-'.$style;
+
+            if($style == 'solid') {
+                $names[] = $family;
+            }
+        }
+
+        foreach($names as $name) {
+            if(in_array($root.'css/'.$name.'.css', $entries, true) || in_array($root.'css/'.$name.'.min.css', $entries, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

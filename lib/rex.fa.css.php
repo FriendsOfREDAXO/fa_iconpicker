@@ -75,12 +75,26 @@ class rex_fa_css
         $files = glob($cssFolder.'*.css') ?: [];
         sort($files);
 
+        // one file per style: prefer the flavor of the main css (min / not min), fallback to the other one (kits)
+        $byStyle = [];
+
         foreach($files as $file) {
             $name = basename($file);
 
-            if($name === $cssFile || $name === self::SCOPED_CSS || preg_match($skip, $name) || (bool)preg_match('@\.min\.css$@i', $name) !== $min) {
+            if($name === $cssFile || $name === self::SCOPED_CSS || preg_match($skip, $name)) {
                 continue;
             }
+
+            $isMin = (bool)preg_match('@\.min\.css$@i', $name);
+            $styleName = preg_replace('@(\.min)?\.css$@i', '', $name);
+
+            if(!isset($byStyle[$styleName]) || $isMin === $min) {
+                $byStyle[$styleName] = $file;
+            }
+        }
+
+        foreach($byStyle as $file) {
+            $name = basename($file);
 
             $content = rex_file::get($file);
 

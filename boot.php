@@ -53,7 +53,8 @@ rex_extension::register('PAGE_HEADER', function (rex_extension_point $ep) {
     $config = [];
 
     foreach ($faIconPickerSettings as $key => $installValue) {
-        $value = $currentConfig["widget-".$key] ?? $installValue;
+        // array_key_exists: unchecked checkboxes are saved as null/"" and must not fall back to the (possibly true) default
+        $value = array_key_exists("widget-".$key, $currentConfig) ? $currentConfig["widget-".$key] : $installValue;
 
         switch (gettype($installValue)) {
             case 'boolean': $value = (bool)$value; break;

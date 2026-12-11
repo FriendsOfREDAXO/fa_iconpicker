@@ -74,6 +74,15 @@ foreach ($cases as $key => [$attributes, $type, $preview]) {
     $content .= '</div>';
 }
 
+// dynamically added fields (like repeaters)
+$content .= '<div class="form-group fa-iconpicker-test-case">';
+$content .= '<label>'.$addon->i18n('fa_iconpicker_test_dynamic_title').'</label>';
+$content .= '<p class="help-block">'.rex_i18n::rawMsg('fa_iconpicker_test_dynamic_text').'</p>';
+$content .= '<div id="fa-iconpicker-test-dynamic"></div>';
+$content .= '<p><button type="button" class="btn btn-default" id="fa-iconpicker-test-dynamic-add"><i class="rex-icon fa-plus"></i> '.$addon->i18n('fa_iconpicker_test_dynamic_add').'</button></p>';
+$content .= '<pre class="fa-iconpicker-test-log" id="fa-iconpicker-test-dynamic-log">–</pre>';
+$content .= '</div>';
+
 $content .= '</div>';
 
 $fragment = new rex_fragment();
@@ -101,6 +110,27 @@ echo $fragment->parse('core/page/section.php');
     }
 
     $(document).on('rex:ready', function () {
+        // dynamic fields: added/removed without picker specific code, values are reported via native events
+        let dynamic = document.getElementById('fa-iconpicker-test-dynamic');
+        let dynamicLog = document.getElementById('fa-iconpicker-test-dynamic-log');
+        let dynamicCount = 0;
+
+        $('#fa-iconpicker-test-dynamic-add').off('click').on('click', function () {
+            let row = document.createElement('div');
+            row.className = 'fa-iconpicker-test-row';
+            row.style.marginBottom = '8px';
+            row.innerHTML = '<div class="fa-iconpicker-test-field"><input type="text" class="form-control rex-fa-iconpicker" data-fa-multiple="1" placeholder="#' + (++dynamicCount) + '" /></div>' +
+                            '<button type="button" class="btn btn-delete"><i class="rex-icon fa-trash"></i></button>';
+
+            row.querySelector('button').addEventListener('click', () => row.remove());
+            // native listener (like alpine x-model)
+            row.querySelector('input').addEventListener('input', function () {
+                dynamicLog.textContent = this.placeholder + ' input: "' + this.value + '"\n' + (dynamicLog.textContent == '–' ? '' : dynamicLog.textContent);
+            });
+
+            dynamic.appendChild(row);
+        });
+
         $('.fa-iconpicker-test-preview').each(function () {
             let preview = $(this);
             let field = $('#' + preview.attr('data-preview-for'));

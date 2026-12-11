@@ -68,6 +68,57 @@ class FAPicker {
     }
 
     /**
+     * notify about changed target value with native events
+     * (jQuery .trigger() does not reach listeners added via addEventListener, e.g. Alpine.js x-model in MForm repeaters / Vue / React)
+     */
+    notifyChange() {
+        const target = this.target[0];
+
+        target.dispatchEvent(new Event('input', {bubbles: true}));
+        target.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+
+    /**
+     * remove widget and references (target removed from dom)
+     */
+    destroy() {
+        this.clearDetails();
+
+        if(this.widget) {
+            this.widget.remove();
+        }
+
+        if(this.target && this.target[0]) {
+            delete this.target[0].FAPicker;
+        }
+    }
+
+    /**
+     * init pickers for all matching fields inside given element (or the element itself)
+     */
+    static initWithin(element) {
+        const selector = 'input.rex-fa-iconpicker[type=text], input.rex-fa-iconpicker:not([type]), textarea.rex-fa-iconpicker';
+        const fields = [];
+
+        if(element.matches && element.matches(selector)) {
+            fields.push(element);
+        }
+
+        if(element.querySelectorAll) {
+            fields.push(...element.querySelectorAll(selector));
+        }
+
+        fields.forEach((field) => {
+            // skip fields inside <template> (alpine/vue templates are cloned later) and already initialized fields
+            if(field.closest('template') || typeof(field.FAPicker) != "undefined") {
+                return;
+            }
+
+            new FAPicker(field);
+        });
+    }
+
+    /**
      * escape string for html output
      */
     static escape(value) {
@@ -329,7 +380,7 @@ class FAPicker {
             this.widget.addClass("with-clear-button");
 
             this.widget.find(".fa-iconpicker-clear").removeClass("hidden").children("button").click(function() {
-                _self.target.val("").trigger("change");
+                _self.target.val(""); _self.notifyChange();
                 _self.activeIcons = {};
 
                 // remove active class from all buttons
@@ -1035,7 +1086,8 @@ class FAPicker {
                 value = _self.getPreviewClasses() + " " + value;
             }
 
-            _self.target.val(value).trigger("change");
+            _self.target.val(value);
+            _self.notifyChange();
             _self.markActiveButtons();
             callback();
         });
@@ -1181,16 +1233,52 @@ class FAPicker {
 /**
  * on load (including pjax)
  */
-$(document).on('rex:ready', function () {
-    // init picker
-    $(".rex-fa-iconpicker").each(function() {
-        if(!$(this).is("input[type=text]") && !$(this).is("textarea")) {
-            return;
-        }
-
-        new FAPicker(this);
-    });
+$(document).on('rex:ready', function (event, container) {
+    FAPicker.initWithin(container && container[0] ? container[0] : document.body);
 });
+
+/**
+ * fields added later (repeaters like MForm/Alpine.js, YForm be_manager_relation popups, mblock ...): init on insert,
+ * remove widget when field is removed
+ */
+(function() {
+    if(typeof(MutationObserver) == "undefined") {
+        return;
+    }
+
+    const observer = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            mutation.addedNodes.forEach((node) => {
+                if(node.nodeType === 1) {
+                    FAPicker.initWithin(node);
+                }
+            });
+
+            mutation.removedNodes.forEach((node) => {
+                if(node.nodeType !== 1) {
+                    return;
+                }
+
+                const fields = (node.FAPicker ? [node] : []).concat(node.querySelectorAll ? [...node.querySelectorAll('.rex-fa-iconpicker')] : []);
+
+                fields.forEach((field) => {
+                    // only destroy if really removed (not just moved, e.g. sorting in repeater)
+                    if(field.FAPicker && !document.documentElement.contains(field)) {
+                        field.FAPicker.destroy();
+                    }
+                });
+            });
+        });
+    });
+
+    const start = () => observer.observe(document.body, {childList: true, subtree: true});
+
+    if(document.body) {
+        start();
+    } else {
+        document.addEventListener('DOMContentLoaded', start);
+    }
+})();
 
 /*!
  * jQuery Cookie Plugin v1.3.1
