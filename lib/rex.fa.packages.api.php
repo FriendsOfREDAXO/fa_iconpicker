@@ -5,6 +5,7 @@
  *
  * requests: index.php?rex-api-call=fa_iconpicker_packages&method=<METHOD>&_csrf_token=...
  *  - upload        chunked upload (dropzone chunking), bypasses upload_max_filesize/post_max_size
+ *  - download      load latest Font Awesome Free 7.x from GitHub into the upload folder
  *  - import-start  analyse and prepare uploaded zip
  *  - import-step   import next batch of icons
  *  - import-finish process css, activate, cleanup
@@ -55,6 +56,9 @@ class rex_api_fa_iconpicker_packages extends rex_api_function
             switch(rex_request('method', 'string')) {
                 case 'upload':
                     $this->sendJson($this->handleUpload());
+
+                case 'download':
+                    $this->sendJson(['status' => 'uploaded', 'file' => rex_fa_downloader::download()]);
 
                 case 'import-start':
                     $this->sendJson($this->publicState(rex_fa_importer::start(rex_request('file', 'string'))));

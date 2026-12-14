@@ -145,6 +145,22 @@
         }
 
         const importer = new FAPackageImporter(panel);
+
+        // load latest Font Awesome Free from GitHub, then import like an upload
+        panel.find('#rex-fa-download-latest').on('click', function () {
+            const button = $(this);
+            const label = button.html();
+
+            button.prop('disabled', true).html('<i class="rex-icon fa-spinner fa-spin"></i> ' + escapeHtml(i18n('fa_iconpicker_download_running')));
+
+            importer.request('download', {}).then((response) => {
+                button.remove();
+                importer.enqueue(response.file);
+            }).catch((error) => {
+                button.prop('disabled', false).html(label);
+                $('<p class="text-danger">').text(i18n('fa_iconpicker_import_step_error') + ' ' + error.message).insertAfter(button);
+            });
+        });
         const api = JSON.parse(panel.attr('data-api'));
         const uploadParams = new URLSearchParams(api);
         uploadParams.set('method', 'upload');

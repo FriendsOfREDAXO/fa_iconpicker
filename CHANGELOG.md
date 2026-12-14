@@ -1,6 +1,17 @@
 Changelog
 =========
 
+Version 2.1.0 - xx.12.2026
+--------------------------
+
+* Font Awesome wird **nicht mehr mitgeliefert** (AddOn rund 10 MB kleiner). Stattdessen wird die aktuelle **Font Awesome Free 7.x** von den
+  GitHub-Releases geladen (#19):
+  * bei der Installation, wenn noch kein Paket vorhanden ist
+  * auf der Seite **Pakete** per Knopf, sobald eine neuere Free-Version verfügbar ist (Import mit Fortschrittsanzeige, aktives Paket bleibt)
+  * per Konsole: `fa_iconpicker:download [--activate]`
+* Die Installation bricht nicht mehr ab, wenn kein Paket geladen werden kann (z.B. Server ohne Internetzugriff); die Seite **Pakete** weist
+  darauf hin und bietet Download bzw. Upload an
+
 Version 2.0.0 - 11.12.2026
 --------------------------
 

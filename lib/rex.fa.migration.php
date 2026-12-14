@@ -2,7 +2,8 @@
 /**
  * file based migration / setup, runs after install and once after each update (with classes of new version)
  *
- * - import bundled default package (latest Font Awesome Free) if not installed yet
+ * - import zips waiting in the upload folder
+ * - download and import the latest Font Awesome Free 7.x if no package is installed yet
  * - rewrite css of all packages (relative font urls, scoped backend css)
  * - ensure a valid active package
  *
@@ -42,28 +43,20 @@ class rex_fa_migration
         rex_dir::create(rex_path::data(rex_fa_package::PACKAGE_PATH.'free'));
         rex_dir::create(rex_path::data(rex_fa_package::PACKAGE_PATH.'pro'));
 
-        // bundled packages
-        $bundledFolder = rex_path::addon(rex_fa_package::PACKAGE, 'packages'.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR);
-
-        if(is_dir($bundledFolder)) {
-            foreach(scandir($bundledFolder) as $file) {
-                if(!preg_match('@^fontawesome-(free|pro)-([0-9\.]+)-web\.zip$@', $file, $m)) {
-                    continue;
-                }
-
-                if(rex_fa_package::packageExists(new rex_fa_package($m[1], $m[2]))) {
-                    continue;
-                }
-
-                rex_file::copy($bundledFolder.$file, $uploadFolder.$file);
-            }
-        }
-
         // import pending zips
         try {
             $errors = rex_fa_package::import(null, false);
         } catch (Exception $e) {
             $errors[] = $e->getMessage();
+        }
+
+        // no package at all: load latest Font Awesome Free (not shipped with the addon anymore)
+        if(count(rex_fa_iconpicker::getPackages()) == 0) {
+            try {
+                rex_fa_downloader::downloadAndImport();
+            } catch (Throwable $e) {
+                $errors[] = $e->getMessage();
+            }
         }
 
         // css of all packages

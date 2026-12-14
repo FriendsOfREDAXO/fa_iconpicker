@@ -8,7 +8,7 @@ fa_iconpicker_packages = Packages
 fa_iconpicker_packages_pro = Pro Packages
 fa_iconpicker_packages_free = Free Packages
 fa_iconpicker_packages_subset = Subset
-fa_iconpicker_packages_upload = Upload Packages
+fa_iconpicker_packages_upload = Add packages
 fa_iconpicker_version = version
 fa_iconpicker_icons = icons
 fa_iconpicker_weights = families & styles
@@ -179,3 +179,16 @@ fa_iconpicker_test_svg_text = <code>insert-value="svg"</code> inserts the SVG co
 fa_iconpicker_test_dynamic_title = Dynamically added fields (repeater)
 fa_iconpicker_test_dynamic_text = Fields inserted into the DOM later (e.g. MForm repeater, mblock) are initialized automatically; the widget is cleaned up when the field is removed. The value is also reported via native <code>input</code>/<code>change</code> events (important for Alpine.js <code>x-model</code>), see log.
 fa_iconpicker_test_dynamic_add = Add field
+
+# DOWNLOAD (latest Font Awesome Free)
+fa_iconpicker_download_title = Load Font Awesome Free
+fa_iconpicker_download_info = Font Awesome is no longer bundled. The latest free version 7.x is loaded directly from <a href="https://github.com/FortAwesome/Font-Awesome/releases" target="_blank" rel="noopener">GitHub</a> and imported.
+fa_iconpicker_download_latest = Latest version: <strong>%s</strong>
+fa_iconpicker_download_installed = This version is already installed.
+fa_iconpicker_download_action = Load and import version %s
+fa_iconpicker_download_unavailable = GitHub cannot be reached from this server. Please download <code>fontawesome-free-7.x.x-web.zip</code> from <a href="https://fontawesome.com/download" target="_blank" rel="noopener">fontawesome.com</a> and upload it here.
+fa_iconpicker_download_running = Loading package from GitHub …
+fa_iconpicker_info_nopackage_active = No Font Awesome package is installed yet. Please load the latest free version or upload a package.
+fa_iconpicker_error_download_releases = The Font Awesome releases could not be fetched from GitHub (%s).
+fa_iconpicker_error_download_norelease = No Font Awesome Free %s.x found on GitHub.
+fa_iconpicker_error_download_failed = Download failed: %s
