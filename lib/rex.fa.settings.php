@@ -7,8 +7,8 @@ $faIconPickerSettings = [
     'columns'               => 5,
     // number of pages (cols * rows) to preload per load (top and bottom edge)
     'offset'                => 1,
-    // show weight selector on edge of picker widget
-    'weight-selector'       => true,
+    // show family/style selector on edge of picker widget
+    'style-selector'        => true,
     // when mousing over an icon, show infos with name, search terms, versions and more
     'details-on-hover'      => true,
     // if true, picker is draggable (saved for dedicated target and for current page load only), double click resets to automatic positions
@@ -19,12 +19,16 @@ $faIconPickerSettings = [
     'close-with-button'     => false,
     // single or multiple icons per input
     'multiple'              => false,
-    // allowed weight to see and pick (T = Thin, L = Light, R = Regular, S = Solid, D = Duotone, B = Brand) - concat in 1 string
-    'weights'               => 'TLRSDB',
-    // on icon select, add font weight class (for example "far" or "fad")
-    'add-weight'            => false,
-    // font weight in picker matrix
-    'preview-weight'        => 'R',
+    // allowed families (comma separated, "*" = all, wildcards allowed), e.g. "classic,duotone,sharp*,brands"
+    'families'              => '*',
+    // allowed styles (comma separated, "*" = all, wildcards allowed), e.g. "thin,solid"
+    'styles'                => '*',
+    // on icon select, add family/style classes (for example "fa-sharp fa-thin")
+    'add-style'             => false,
+    // family in picker matrix
+    'preview-family'        => 'classic',
+    // style in picker matrix
+    'preview-style'         => 'regular',
     // data field to insert: default "name", else available: ["code" (for example "f042"), "svg", "label"]
     'insert-value'          => 'name',
     // sorting in picker widget (available: id, name, label, code, createdate)

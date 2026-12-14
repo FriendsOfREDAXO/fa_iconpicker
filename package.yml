@@ -1,5 +1,5 @@
 package: fa_iconpicker
-version: '1.2.2'
+version: '2.0.0'
 author: Friends Of REDAXO
 pjax: false
 supportpage: https://github.com/FriendsOfREDAXO/fa_iconpicker/
@@ -16,6 +16,9 @@ page:
         settings:
             title: translate:fa_iconpicker_settings
             icon: rex-icon fa fas fa-cog
+        test:
+            title: translate:fa_iconpicker_test
+            icon: rex-icon fa fas fa-flask
         readme:
             title: translate:fa_iconpicker_readme
             subPath: README.md
@@ -24,12 +27,15 @@ page:
 
 requires:
     php:
+        version: '>=8.1'
         extensions: [zip]
-    redaxo: ^5.10
+    redaxo: ^5.15
+    packages:
+        media_manager: '>=2.10'
 
 # when installing new packages ...
 
-# keep svg folder
+# keep svg folder (svgs are stored in the database anyway)
 keep-svgs: false
 # keep sprites folder
 keep-sprites: false
@@ -43,4 +49,3 @@ keep-less: false
 keep-scss: true
 # keep otfs folder [subsets]
 keep-otfs: true
-
