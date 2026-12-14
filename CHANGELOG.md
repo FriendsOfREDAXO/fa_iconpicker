@@ -11,6 +11,7 @@ Version 2.1.0 - xx.12.2026
   * per Konsole: `fa_iconpicker:download [--activate]`
 * Die Installation bricht nicht mehr ab, wenn kein Paket geladen werden kann (z.B. Server ohne Internetzugriff); die Seite **Pakete** weist
   darauf hin und bietet Download bzw. Upload an
+* Dropzone: Source-Map entfernt und Verweise auf nicht vorhandene Source-Maps gelöscht (keine 404-Meldungen in den Entwicklertools)
 
 Version 2.0.0 - 11.12.2026
 --------------------------
