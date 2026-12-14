@@ -24,7 +24,7 @@ Font Awesome selbst wird **nicht mitgeliefert**. Bei der Installation lädt das 
 ## Features
 
 * Paket-Manager
-  * wird mit aktuellem Free-Paket ausgeliefert
+  * lädt die aktuelle **Font Awesome Free 7.x** direkt von GitHub (bei der Installation, per Knopf oder per Konsole, siehe [Font Awesome Free laden](#font-awesome-free-laden))
   * Support für Pro- und Free-Pakete sowie Subsets/Kits (blaues "S" in der Paketübersicht)
   * Upload bis **300 MB** – die Datei wird in Teilen übertragen, die PHP-Limits `upload_max_filesize`/`post_max_size` des Servers spielen daher keine Rolle
   * schrittweiser Import mit **Fortschrittsanzeige** (Upload, Analyse, Icon-Import, CSS-Aufbereitung, Aktivierung)
