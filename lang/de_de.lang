@@ -8,7 +8,7 @@ fa_iconpicker_packages = Pakete
 fa_iconpicker_packages_pro = Pro-Pakete
 fa_iconpicker_packages_free = Free-Pakete
 fa_iconpicker_packages_subset = Subset
-fa_iconpicker_packages_upload = Pakete hochladen
+fa_iconpicker_packages_upload = Pakete hinzufügen
 fa_iconpicker_version = Version
 fa_iconpicker_icons = Icons
 fa_iconpicker_weights = Familien & Stile
@@ -179,3 +179,16 @@ fa_iconpicker_test_svg_text = <code>insert-value="svg"</code> fügt den SVG-Code
 fa_iconpicker_test_dynamic_title = Dynamisch hinzugefügte Felder (Repeater)
 fa_iconpicker_test_dynamic_text = Felder, die nachträglich ins DOM eingefügt werden (z. B. MForm-Repeater, mblock), werden automatisch initialisiert; beim Entfernen wird das Widget aufgeräumt. Der Wert wird zusätzlich per nativem <code>input</code>-/<code>change</code>-Event gemeldet (wichtig für Alpine.js <code>x-model</code>), siehe Protokoll.
 fa_iconpicker_test_dynamic_add = Feld hinzufügen
+
+# DOWNLOAD (latest Font Awesome Free)
+fa_iconpicker_download_title = Font Awesome Free laden
+fa_iconpicker_download_info = Font Awesome wird nicht mehr mitgeliefert. Die aktuelle Free-Version 7.x wird direkt von <a href="https://github.com/FortAwesome/Font-Awesome/releases" target="_blank" rel="noopener">GitHub</a> geladen und importiert.
+fa_iconpicker_download_latest = Aktuelle Version: <strong>%s</strong>
+fa_iconpicker_download_installed = Diese Version ist bereits installiert.
+fa_iconpicker_download_action = Version %s laden und importieren
+fa_iconpicker_download_unavailable = GitHub ist von diesem Server aus nicht erreichbar. Bitte das Paket <code>fontawesome-free-7.x.x-web.zip</code> von <a href="https://fontawesome.com/download" target="_blank" rel="noopener">fontawesome.com</a> herunterladen und hier hochladen.
+fa_iconpicker_download_running = Paket wird von GitHub geladen …
+fa_iconpicker_info_nopackage_active = Es ist noch kein Font Awesome Paket installiert. Bitte die aktuelle Free-Version laden oder ein Paket hochladen.
+fa_iconpicker_error_download_releases = Die Font Awesome Releases konnten nicht von GitHub abgerufen werden (%s).
+fa_iconpicker_error_download_norelease = Auf GitHub wurde keine Font Awesome Free %s.x gefunden.
+fa_iconpicker_error_download_failed = Download fehlgeschlagen: %s

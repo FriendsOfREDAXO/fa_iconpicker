@@ -20,14 +20,14 @@ if(!array_key_exists('backend-global-css', $existingConfig)) {
     $this->setConfig('backend-global-css', false);
 }
 
-// import bundled package, fix css of existing packages, ensure active package
+// import waiting zips, download latest Font Awesome Free if no package exists, fix css, ensure active package
+// no package (e.g. server without internet access): install anyway, the package page offers download and upload
 try {
     $errors = rex_fa_migration::run();
 
-    if(is_null(rex_fa_iconpicker::getActiveVariant())) {
-        throw new Exception(count($errors) > 0 ? implode("<br />", $errors) : rex_i18n::msg('fa_iconpicker_error_no_package'));
+    if(count($errors) > 0) {
+        rex_logger::factory()->log('warning', 'fa_iconpicker: '.implode(' | ', $errors));
     }
-} catch (Exception $e) {
-    $this->setProperty('installmsg', $e->getMessage());
-    $this->setProperty('install', false);
+} catch (Throwable $e) {
+    rex_logger::logException($e);
 }

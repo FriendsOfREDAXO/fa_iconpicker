@@ -29,6 +29,10 @@ if((rex_request("make-active", "int") == 1 || rex_request("delete", "int") == 1)
 
 echo $messages;
 
+if(count(rex_fa_iconpicker::getPackages()) == 0) {
+    echo rex_view::warning(rex_i18n::msg('fa_iconpicker_info_nopackage_active'));
+}
+
 /**
  * render package table
  *
@@ -127,11 +131,34 @@ $limits = sprintf(
     rex_escape((string)ini_get('max_execution_time'))
 );
 
+// latest Font Awesome Free from GitHub (cached release info)
+$release = rex_fa_downloader::getLatestReleaseOrNull();
+$download = '<div class="fa-picker-download">';
+
+if(is_null($release)) {
+    $download .= '<p>'.rex_i18n::rawMsg('fa_iconpicker_download_unavailable').'</p>';
+} else {
+    $download .= '<p>'.rex_i18n::rawMsg('fa_iconpicker_download_info').'</p>';
+    $download .= '<p>'.sprintf(rex_i18n::rawMsg('fa_iconpicker_download_latest'), rex_escape($release['version'])).
+                 ($release['size'] > 0 ? ' <span class="text-muted">('.number_format($release['size'] / 1024 / 1024, 1, ',', '.').' MB)</span>' : '').'</p>';
+
+    if(rex_fa_downloader::isInstalled($release)) {
+        $download .= '<p class="text-success"><i class="rex-icon fa-check"></i> '.rex_i18n::msg('fa_iconpicker_download_installed').'</p>';
+    } else {
+        $download .= '<button class="btn btn-primary" type="button" id="rex-fa-download-latest">'.
+                     '<i class="rex-icon fa-download"></i> '.rex_escape(sprintf(rex_i18n::msg('fa_iconpicker_download_action'), $release['version'])).'</button>';
+    }
+}
+
+$download .= '</div>';
+
 $upload = '
 <div id="fa-picker-upload-panel"
      data-api="'.rex_escape(json_encode($apiParams)).'"
      data-chunk-size="'.$chunkSize.'"
      data-max-filesize="'.$maxSize.'">
+    '.$download.'
+    <hr />
     <form action="'.rex_url::backendController(['page' => rex_be_controller::getCurrentPage()]).'" class="dropzone files-container" id="fa-picker-upload">
         <div class="fallback"><p>'.rex_i18n::msg('fa_iconpicker_dropzone_dictFallbackMessage').'</p></div>
     </form>

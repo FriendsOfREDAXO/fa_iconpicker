@@ -1,5 +1,5 @@
 package: fa_iconpicker
-version: '2.0.0'
+version: '2.1.0'
 author: Friends Of REDAXO
 pjax: false
 supportpage: https://github.com/FriendsOfREDAXO/fa_iconpicker/
@@ -24,6 +24,9 @@ page:
             subPath: README.md
             icon: rex-icon fa fas fa-book
             itemclass: pull-right
+
+console_commands:
+    fa_iconpicker:download: rex_fa_download_command
 
 requires:
     php:

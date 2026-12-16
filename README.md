@@ -14,8 +14,9 @@ zehntausenden Icon-Varianten.
 Nutzer mit entsprechender Berechtigung können im Verwaltungsbereich des AddOns **mehrere Font Awesome Pakete hochladen** und unter diesen das für die
 Ausgabe präferierte Paket als **Standard-Paket** auswählen.
 
-Ausgeliefert wird das AddOn mit der jeweils aktuellen Version des freien Pakets (derzeit **Font Awesome Free 7.3.1**). Liegt eine Lizenz für ein Pro-Paket
-vor, kann dieses hochgeladen und genutzt werden.
+Font Awesome selbst wird **nicht mitgeliefert**. Bei der Installation lädt das AddOn die **aktuelle Font Awesome Free 7.x** direkt von den
+[GitHub-Releases](https://github.com/FortAwesome/Font-Awesome/releases) und importiert sie. Neuere Free-Versionen lassen sich später auf der Seite
+**Pakete** mit einem Klick nachladen. Liegt eine Lizenz für ein Pro-Paket vor, kann dieses hochgeladen und genutzt werden.
 
 > **ACHTUNG**: Font Awesome bietet auch Desktop-Pakete zum Download an. Diese werden nicht unterstützt, es erscheint eine entsprechende Fehlermeldung.
 > Bitte immer das **Web**-Paket (`fontawesome-pro-x.y.z-web.zip`) hochladen.
@@ -23,7 +24,7 @@ vor, kann dieses hochgeladen und genutzt werden.
 ## Features
 
 * Paket-Manager
-  * wird mit aktuellem Free-Paket ausgeliefert
+  * lädt die aktuelle **Font Awesome Free 7.x** direkt von GitHub (bei der Installation, per Knopf oder per Konsole, siehe [Font Awesome Free laden](#font-awesome-free-laden))
   * Support für Pro- und Free-Pakete sowie Subsets/Kits (blaues "S" in der Paketübersicht)
   * Upload bis **300 MB** – die Datei wird in Teilen übertragen, die PHP-Limits `upload_max_filesize`/`post_max_size` des Servers spielen daher keine Rolle
   * schrittweiser Import mit **Fortschrittsanzeige** (Upload, Analyse, Icon-Import, CSS-Aufbereitung, Aktivierung)
@@ -215,13 +216,24 @@ Unicode, Event-Handler, SVG in Textarea). Unter jedem Feld steht der zugehörige
 
 -----
 
+## Font Awesome Free laden
+
+* Bei der Installation wird die aktuelle Free-Version 7.x geladen und importiert, sofern noch kein Paket vorhanden ist.
+* Die Seite **Pakete** zeigt die aktuelle Free-Version auf GitHub und bietet sie zum Laden an, wenn sie noch nicht installiert ist.
+  Der Import läuft wie bei einem Upload mit Fortschrittsanzeige; das aktive Paket wird dabei nicht gewechselt.
+* Per Konsole: `php bin/console fa_iconpicker:download` (mit `--activate` wird die Version danach auch aktiv gesetzt).
+* Ist GitHub vom Server aus nicht erreichbar (z.B. kein ausgehender Internetzugriff), wird das AddOn trotzdem installiert. Dann das Paket
+  `fontawesome-free-7.x.x-web.zip` von [fontawesome.com](https://fontawesome.com/download) herunterladen und auf der Seite **Pakete** hochladen.
+
+-----
+
 ## Upload großer Pakete
 
 * Pakete bis 300 MB werden in Teilen (Chunks) hochgeladen. Die Chunk-Größe richtet sich automatisch nach den PHP-Limits des Servers.
 * Nach dem Upload startet der Import automatisch und zeigt den Fortschritt je Paket an: Analyse & Entpacken, Icon-Import (in Schritten à 2.000
   Icon-Varianten), CSS-Aufbereitung.
 * Ein neues Paket wird nur automatisch aktiviert, wenn noch kein aktives Paket vorhanden ist (oder das aktive Paket erneut hochgeladen wird).
-  Ein gesetztes aktives Paket bleibt auch bei Installation/Update mit neuerem mitgeliefertem Free-Paket erhalten; gewechselt wird nur manuell.
+  Ein gesetztes aktives Paket bleibt auch bei Installation/Update oder beim Laden einer neueren Free-Version erhalten; gewechselt wird nur manuell.
 * `memory_limit` und `max_execution_time` werden für den Import angehoben, sofern der Server das erlaubt. Da der Import in Schritten läuft, reicht in
   der Regel auch eine kurze `max_execution_time`.
 * Entpackt werden nur die benötigten Ordner (`css`, `webfonts` und die in der `package.yml` mit `keep-*` aktivierten Ordner). SVGs werden direkt
@@ -232,7 +244,7 @@ Unicode, Event-Handler, SVG in Textarea). Unter jedem Feld steht der zugehörige
 ## Update von Version 1.x
 
 * Datenbank und Einstellungen werden automatisch migriert (Stil-Buchstaben → Familie/Stil).
-* Beim ersten Backend-Aufruf nach dem Update werden das mitgelieferte Free-Paket importiert und das CSS aller Pakete neu aufbereitet
+* Beim ersten Backend-Aufruf nach dem Update wird das CSS aller Pakete neu aufbereitet
   (relative Schrift-URLs, gescoptes Backend-CSS).
 * Pakete, die mit 1.x importiert wurden, kennen nur die damaligen Stile. Für Sharp, Sharp Duotone, die neuen Duotone-Stile usw. das Paket erneut
   hochladen (ein erneuter Upload derselben Version ersetzt das Paket).
